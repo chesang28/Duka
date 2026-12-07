@@ -61,7 +61,7 @@ const R=[];const check=(n,ok,x='')=>R.push(`${ok?'PASS':'FAIL'}  ${n}${x?'  ('+x
  check('order list suggests amounts',/Sugar: 17 kg/.test(ol)&&/Oil 1L: 10 bottle/.test(ol),ol.replace(/\n/g,' | '));
  await page.click('.sheet button:has-text("Close")');
  // More tab
- await page.click('nav button:has-text("More")');m=await page.locator('main').innerText();
+ await page.click('nav button:has-text("More")');await page.evaluate(()=>document.querySelectorAll('details.sec').forEach(d=>d.open=true));m=await page.locator('main').innerText();
  check('More tab: plan, staff, cash counts, downloads, settings',/Plan/.test(m)&&/Staff/.test(m)&&/Cash counts/.test(m)&&/Download your data/.test(m)&&/Log out/.test(m));
  await page.screenshot({path:OUT+'today-3-more.png'});
  check('no JavaScript errors',errs.length===0,errs.join(' | '));

@@ -37,7 +37,7 @@ const R=[];const check=(n,ok,x='')=>R.push(`${ok?'PASS':'FAIL'}  ${n}${x?'  ('+x
  // Reminder text includes till
  const w=await page.evaluate(()=>decodeURIComponent(wa({name:'Jane',phone:'0712345678',balance:500}).split('text=')[1]));check('debt reminder includes till',/Till 123456/.test(w),w);
  // Staff permissions
- await page.click('button:has-text("Permissions")');await page.uncheck('#pm_credit');await page.check('#pm_discount');await page.click('.sheet button:has-text("Save")');await page.waitForTimeout(300);
+ await page.evaluate(()=>document.querySelectorAll('details.sec').forEach(d=>{if(!/Delete/.test(d.querySelector('summary').textContent))d.open=true}));await page.click('button:has-text("Permissions")');await page.uncheck('#pm_credit');await page.check('#pm_discount');await page.click('.sheet button:has-text("Save")');await page.waitForTimeout(300);
  const pr=await page.evaluate(()=>__db.inv[0].perms);check('permissions saved',pr.credit===false&&pr.discount===true&&pr.void===true);
  // Payment history
  await page.click('.row:has-text("Subscription payments") button');const ph=await page.locator('.sheet').innerText();check('payment history',/SKL2ABC/.test(ph)&&/KES 5,400/.test(ph));

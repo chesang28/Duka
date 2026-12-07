@@ -33,9 +33,9 @@ const VIEWS={
   <p><button class="s" onclick="testPrint()">🖨 Print a test receipt</button></p>
   ${S.shop.plan=='premium'&&!S.shop.is_branch?`<div class="row"><div>Branches<small>${S.shop.branches||0} of 2 extra shops used</small></div>${(S.shop.branches||0)<2?'<button class="s" onclick="addBranch()">Add branch</button>':''}</div>`:''}
   ${main?`<div class="row"><div>Subscription payments<small>What you have paid for Duka</small></div><button class="s" onclick="payHistory()">View</button></div>`:''}`):''}
-  ${own?sec('team','👥 Staff and cash counts',staffView()+(isSimple()?'':cashCountHistory())):''}
-  ${own?sec('data','📤 Download your data',exportButtons()):''}
-  ${referralCard()?sec('invite','🎁 Invite a shop, get a free month',referralCard()):''}
+  ${own?sec('team','👥 Staff and cash counts',staffView()+(isSimple()?'':cashCountHistory()),false):''}
+  ${own?sec('data','📤 Download your data',exportButtons(),false):''}
+  ${referralCard()?sec('invite','🎁 Invite a shop, get a free month',referralCard(),false):''}
   ${sec('account','⚙️ Account and settings',`<div class="row"><div>${esc(S.email||'')}<small>${own?'Owner':'Staff'} · ${esc((TYPES.find(t=>t[0]==S.shop.type)||[0,S.shop.type])[1])}</small></div><button class="s" onclick="pwForm()">Change password</button></div>
   ${own?modeRow():''}<div class="tools"><button class="s" onclick="toggleTheme()">🌗 Switch light / dark</button><button class="s" onclick="setLang(LANG=='sw'?'en':'sw')">🌐 ${LANG=='sw'?'English':'Kiswahili'}</button></div>`)}
   ${sec('help','❓ How do I…?',helpSection(),false)}
@@ -138,7 +138,7 @@ function stockList(){const q=(S.sq||'').toLowerCase().trim(),c=S.sc||'',srt=S.ss
   exp:(a,b)=>(a.expiry||'9999')<(b.expiry||'9999')?-1:1};
  L=L.sort(by[srt]||by.name);
  if(!L.length)return S.products.length?'<p>No products match.</p>':`<div class="card"><span class="pn">Add your stock the quick way</span><small>Pick from common items, type a list like an SMS, or scan barcodes.</small><p><button class="p" onclick="quickAdd()">⚡ Quick add</button></p></div>`;
- return L.map(p=>`<div class="row"><div>${pn(p)}<small>${kes(p.sell_price)}/${esc(p.unit)} · <span class="${p.stock_qty<=p.low_stock_at?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</span> · reorder at ${p.low_stock_at}${meta(p)}${srt=='value'?' · value '+kes(r2(p.stock_qty*p.buy_price)):''}</small></div><div class="act"><button class="s" onclick="restock('${p.id}')">+ Stock</button><button class="s" onclick="editProduct('${p.id}')">Edit</button></div></div>`).join('')}
+ return L.map(p=>`<div class="row"><div>${pn(p)}<small>${kes(p.sell_price)}/${esc(p.unit)} · <span class="${p.stock_qty<=p.low_stock_at?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</span>${p.stock_qty<=p.low_stock_at?' · reorder at '+p.low_stock_at:''}${meta(p)}${srt=='value'?' · value '+kes(r2(p.stock_qty*p.buy_price)):''}</small></div><div class="act"><button class="s" onclick="restock('${p.id}')">+ Stock</button><button class="s" onclick="editProduct('${p.id}')">Edit</button></div></div>`).join('')}
 
 // ---------- Delivery (restock) with current buying price ----------
 function debtSwitch(){if(S.role!='owner'||isSimple())return'';const sup=S.dmode=='sup';
