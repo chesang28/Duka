@@ -13,7 +13,7 @@ function debtList(){const q=(S.dq||'').toLowerCase().trim(),all=S.df=='all';
  L=all?L.sort((a,b)=>a.name.localeCompare(b.name)):L.sort((a,b)=>ageDays(b)-ageDays(a)||b.balance-a.balance);
  if(!L.length)return q?'<p>No customers match.</p>':all?'<p>No customers yet.</p>':'<p>No debts. 🎉</p>';
  return L.map(c=>`<div class="row tap" onclick="customerView('${c.customer_id}')"><div>${esc(c.name)}<small>${+c.balance>0?`${kes(c.balance)} · ${ageBadge(c)}`:(+c.balance<0?`credit ${kes(-c.balance)}`:'owes nothing')}${c.credit_limit!=null?` · limit ${kes(c.credit_limit)}`:''}${overLimit(c)?' · <span class="low">over limit</span>':''}${c.phone?' · '+esc(c.phone):''}</small></div>
-  <div onclick="event.stopPropagation()">${+c.balance>0?`<button class="s" onclick="payDebt('${c.customer_id}')">Paid</button>`:''} ${c.phone&&+c.balance>0?`<a href="${esc(wa(c))}" target="_blank" rel="noopener"><button class="s">Remind</button></a>`:''}</div></div>`).join('')}
+  <div class="act" onclick="event.stopPropagation()">${+c.balance>0?`<button class="s" onclick="payDebt('${c.customer_id}')">Paid</button>`:''} ${c.phone&&+c.balance>0?`<a href="${esc(wa(c))}" target="_blank" rel="noopener"><button class="s">Remind</button></a>`:''}</div></div>`).join('')}
 // New / edit customer (also used from the Sell screen)
 function customerForm(id,cb){const c=id?S.customers.find(x=>x.customer_id==id):null;S.cfcb=cb||null;closeEdit();
  document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>${c?'Edit customer':'New customer'}</h3>
@@ -143,7 +143,7 @@ function payMix(){const td=today(),x={cash:0,mpesa:0,debt:0};
  const T=x.cash+x.mpesa+x.debt;if(!T)return'';const pc=k=>Math.round(x[k]/T*100);
  return`<h3>Today by payment</h3><div class="mix"><i style="width:${pc('cash')}%;background:var(--accent)"></i><i style="width:${pc('mpesa')}%;background:#8fb996"></i><i style="width:${pc('debt')}%;background:var(--rose)"></i></div><p class="lb">Cash ${kes(x.cash)} · M-Pesa ${kes(x.mpesa)} · Debt ${kes(x.debt)}</p>`}
 const saleWhen=t=>{const d=new Date(t).toLocaleDateString('en-CA',{timeZone:'Africa/Nairobi'});return(d==today()?'':dLabel(d)+' ')+hm(t)};
-function recent(){return S.sales.length?`<h3>Recent sales</h3>${S.sales.slice(0,8).map(s=>`<div class="row"><div>${saleWhen(s.created_at)} · ${(s.sale_items||[]).length} item(s)<small>${({cash:'Cash',mpesa:'M-Pesa',debt:'Debt'})[s.method]||esc(s.method)}${s.voided?' · VOIDED':''}${s.pending?' · <span class="pend">waiting to sync</span>':''}</small></div><div><b>${s.voided?'<s>'+kes(s.total)+'</s>':kes(s.total)}</b> <button class="s" onclick="showReceipt(S.sales.find(x=>x.id=='${s.id}'))">Receipt</button>${s.voided||s.pending||!can('void')?'':` <button class="s" onclick="voidSale('${s.id}')">Void</button>`}</div></div>`).join('')}`:''}
+function recent(){return S.sales.length?`<h3>Recent sales</h3>${S.sales.slice(0,8).map(s=>`<div class="row"><div>${saleWhen(s.created_at)}<small>${(s.sale_items||[]).length} item(s) · ${({cash:'Cash',mpesa:'M-Pesa',debt:'Debt'})[s.method]||esc(s.method)}${s.voided?' · VOIDED':''}${s.pending?' · <span class="pend">waiting to sync</span>':''}</small></div><div class="act"><b>${s.voided?'<s>'+kes(s.total)+'</s>':kes(s.total)}</b><button class="s" onclick="showReceipt(S.sales.find(x=>x.id=='${s.id}'))">Receipt</button>${s.voided||s.pending||!can('void')?'':` <button class="s" onclick="voidSale('${s.id}')">Void</button>`}</div></div>`).join('')}`:''}
 
 function editProduct(id){
  const p=S.products.find(x=>x.id==id),c=cfg();
@@ -183,7 +183,7 @@ async function removeProduct(id){if(!confirm('Remove this product from your list
 S.invites=[];
 function staffView(){if(S.role!='owner')return'';
  return`<h3>Staff</h3><input id="se" type="email" placeholder="Staff email"><button class="p" onclick="invite()">Add staff</button>
- ${S.invites.map(i=>`<div class="row"><div>${esc(i.email)}<small>${i.user_id?'Active':'Waiting for them to sign up'} · ${permSummary(i.perms)}</small></div><div><button class="s" onclick="permForm('${i.id}')">Permissions</button> <button class="s" onclick="rmStaff('${i.id}')">Remove</button></div></div>`).join('')}
+ ${S.invites.map(i=>`<div class="row"><div>${esc(i.email)}<small>${i.user_id?'Active':'Waiting for them to sign up'} · ${permSummary(i.perms)}</small></div><div class="act"><button class="s" onclick="permForm('${i.id}')">Permissions</button><button class="s" onclick="rmStaff('${i.id}')">Remove</button></div></div>`).join('')}
  <p class="lb">Staff create their own account with this email, then log in. They never see profit, stock value or change products. Choose what else each person may do with Permissions.</p>`}
 async function invite(){const e=$('#se').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(e))return alert('Enter a valid email');
  const {error}=await sb.from('staff_invites').insert({shop_id:S.shop.id,email:e});if(error)return alert(error.message);await load();render()}

@@ -2,9 +2,7 @@
 // Plain browser script: loaded in order by index.html and shares the page's global scope.
 const VIEWS={
  sell:()=>`<div class="ib"><input placeholder="Search product" value="${esc(S.q)}" oninput="S.q=this.value;$('#pl').innerHTML=plist()" onkeydown="if(event.key=='Enter')scanAdd(this)"><button class="s" onclick="scanInto(null,sellScanned)">📷</button></div><div id="pl">${plist()}</div><div id="cart">${cartView()}</div>`,
- stock:()=>`<div class="tools"><button class="p" onclick="quickAdd()">⚡ Quick add</button>${isSimple()?'':`<button class="s" onclick="scanInto(null,stockScanned)">📷 Scan to add</button><button class="s" onclick="stocktake()">📋 Stock-take</button><button class="s" onclick="showImport()">📥 Excel</button>${S.products.length?`<button class="s" onclick="exportData('stock',this)">📤 Download</button>`:''}`}</div>
-  <h3>Add product</h3><input id="pn" placeholder="Name" maxlength="120">${cfg().sku?`<div class="ib"><input id="sk" maxlength="64" placeholder="SKU / barcode (optional)"><button class="s" onclick="scanInto('sk')">📷</button></div>`:''}${cfg().cat||cfg().var?`<div class="g">${cfg().cat?'<input id="pc" maxlength="60" placeholder="Category (optional)">':''}${cfg().var?`<input id="pv" placeholder="${cfg().varph}">`:''}</div>`:''}<div class="g"><input id="pb" type="number" placeholder="Buy price"><input id="ps" type="number" placeholder="Sell price"></div>
-  <div class="g"><input id="pq" type="number" step="any" placeholder="Quantity in stock"><select id="pu">${unitsFor().map(u=>`<option>${u}</option>`).join('')}</select></div><label class="lb">Warn me when stock reaches</label><input id="pr" type="number" step="any" value="5">${cfg().exp?'<label class="lb">Expiry date (earliest on the shelf)</label><input id="px" type="date">':''}<button class="p" onclick="addProduct()">Save product</button>
+ stock:()=>`<div class="tools"><button class="p" onclick="quickAdd()">⚡ Quick add</button><button onclick="productForm()">➕ Add one product</button>${isSimple()?'':`<button onclick="scanInto(null,stockScanned)">📷 Scan to add</button><button onclick="stocktake()">📋 Stock-take</button><button onclick="showImport()">📥 Excel</button>${S.products.length?`<button onclick="exportData('stock',this)">📤 Download</button>`:''}`}</div>
   <h3>Stock (${S.products.length})</h3>${S.products.length?`<div class="ib"><input placeholder="Search stock" value="${esc(S.sq||'')}" oninput="S.sq=this.value;$('#stl').innerHTML=stockList()">${isSimple()?'':'<button class="s" onclick="scanInto(null,stockScanned)">📷</button>'}</div>
   ${isSimple()?'':`<div class="g"><select onchange="S.ss=this.value;$('#stl').innerHTML=stockList()">${[['name','A to Z'],['low','Running low first'],['qty','Least stock first'],['value','Highest stock value'],...(cfg().exp?[['exp','Expiring soonest']]:[])].map(([v,l])=>`<option value="${v}" ${(S.ss||'name')==v?'selected':''}>${l}</option>`).join('')}</select>
   ${cats().length?`<select onchange="S.sc=this.value;$('#stl').innerHTML=stockList()"><option value="">All categories</option>${cats().map(c=>`<option ${S.sc==c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}</div>`}`:''}
@@ -14,31 +12,35 @@ const VIEWS={
   <div class="g"><div class="card">Total owed<b>${kes(r2(tot))}</b><small>${d.length} customer(s)</small></div><div class="card">Over 30 days<b class="${odv?'low':''}">${kes(r2(odv))}</b><small>${od.length} customer(s)</small></div></div>
   <div class="m"><button class="${all?'':'on'}" onclick="S.df='owe';render()">Who owes you</button><button class="${all?'on':''}" onclick="S.df='all';render()">All customers</button></div>
   ${S.customers.length?`<input placeholder="Search customers" value="${esc(S.dq||'')}" oninput="S.dq=this.value;$('#dl').innerHTML=debtList()">`:''}<div id="dl">${debtList()}</div>`},
- today:()=>{const R=S.rep,low=S.products.filter(p=>p.stock_qty<=p.low_stock_at),own=S.role=='owner';
+ today:()=>{const R=S.rep,low=S.products.filter(p=>p.stock_qty<=p.low_stock_at),own=S.role=='owner',simple=isSimple();
+  const lowList=low.map(p=>`<div class="row">${pn(p)}<span class="low">${fq(p.stock_qty)} ${esc(p.unit)} left</span></div>`).join('')||'<p>Nothing low.</p>';
+  const expiry=cfg().exp&&S.products.some(p=>p.expiry)?S.products.filter(p=>p.expiry&&p.expiry<=soon(30)).sort((a,b)=>a.expiry<b.expiry?-1:1).map(p=>`<div class="row">${pn(p)}<span class="ex">${p.expiry<=today()?'EXPIRED ':''}${p.expiry}</span></div>`).join('')||'<p>Nothing expiring soon.</p>':'';
+  const upsell=own?`<div class="card"><span class="pn">See your profit, stock value and best sellers</span><small>Included in Standard and Premium.</small><p><button class="s" onclick="showPlans()">Upgrade</button></p></div>`:'';
   return`${S.members&&S.members.length>1?shopSwitcher():''}<div class="hero"><small>${new Date().toLocaleDateString('en-KE',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Nairobi'})}</small><h2>Habari, ${esc(S.shop.name)} 👋</h2></div>
-  ${onboardingCard()}${isSimple()?'':periodPicker()}${R?(isSimple()?simpleCards(R):reportCards(R,S.repPrev)):'<p class="lb">Loading…</p>'}
-  ${R&&isTodayRange()&&!isSimple()?cashCheckCard(R):''}
-  <div class="tools">${!isSimple()&&can('expenses')?'<button class="p" onclick="expenseForm()">+ Expense</button>':''}<button class="${isSimple()?'p':'s'}" ${isSimple()?'style="width:100%"':''} onclick="shareSummary()">📤 Send today's summary on WhatsApp</button></div>
-  ${R&&!isSimple()?payMixR(R):''}
-  ${isSimple()?'':reports()?(R?trendChart(R)+topItems(R)+staffSales(R):''):(own?`<div class="card" style="margin-top:12px"><span class="pn">See your profit, stock value and best sellers</span><small>Included in Standard and Premium.</small><p><button class="s" onclick="showPlans()">Upgrade</button></p></div>`:'')}
-  ${isSimple()?'':expenseList()}${isTodayRange()?recent():''}
-  <h3 style="display:flex;justify-content:space-between;align-items:center">Running low ${low.length&&own&&!isSimple()?'<button class="s" onclick="orderList()">📦 Order list</button>':''}</h3>${low.map(p=>`<div class="row">${pn(p)}<span class="low">${fq(p.stock_qty)} ${esc(p.unit)} left</span></div>`).join('')||'<p>Nothing low.</p>'}
-  ${cfg().exp&&S.products.some(p=>p.expiry)?`<h3>Expiry watch (30 days)</h3>${S.products.filter(p=>p.expiry&&p.expiry<=soon(30)).sort((a,b)=>a.expiry<b.expiry?-1:1).map(p=>`<div class="row">${pn(p)}<span class="ex">${p.expiry<=today()?'EXPIRED ':''}${p.expiry}</span></div>`).join('')||'<p>Nothing expiring soon.</p>'}`:''}`},
- more:()=>{const own=S.role=='owner';return`<h2 style="margin:4px 0 12px">${esc(S.shop.name)}</h2>
+  ${onboardingCard()}${simple?'':periodPicker()}${R?(simple?simpleCards(R):reportCards(R,S.repPrev)):'<p class="lb">Loading…</p>'}
+  <div class="tools">${!simple&&can('expenses')?'<button class="p" onclick="expenseForm()">+ Expense</button>':''}<button class="${simple?'p':''}" onclick="shareSummary()">📤 Send today's summary on WhatsApp</button></div>
+  ${simple?'':sec('cash','💰 Cash and expenses',(R&&isTodayRange()?cashCheckCard(R):'')+expenseList())}
+  ${simple?'':sec('charts','📊 Charts and best sellers',(R?payMixR(R):'')+(reports()?(R?trendChart(R)+topItems(R)+staffSales(R):''):upsell),true)}
+  ${isTodayRange()?sec('recent','🧾 Recent sales',recent()):''}
+  ${sec('low','📦 Running low',lowList+(low.length&&own&&!simple?'<p><button class="s" onclick="orderList()">📦 Order list</button></p>':''),true,low.length?`<b class="cnt">${low.length}</b>`:'')}
+  ${expiry?sec('expiry','⏳ Expiry watch (30 days)',expiry):''}`},
+ more:()=>{const own=S.role=='owner',main=own&&!S.shop.is_branch;return`<h2 style="margin:4px 0 12px">${esc(S.shop.name)}</h2>
   ${S.members&&S.members.length>1?shopSwitcher():''}
-  ${own?`<h3>Plan</h3><div class="row"><div>${esc(planName(S.shop.plan))}${S.shop.is_branch?' (from main shop)':''}<small class="${S.shop.paid_until&&S.shop.paid_until<=soon(5)?'low':''}">Paid until ${esc(S.shop.paid_until||'-')}</small></div>${S.shop.is_branch?'':'<button class="s" onclick="showPlans()">Renew / upgrade</button>'}</div>`:`<p><small>Paid until ${esc(S.shop.paid_until||'-')}</small></p>`}
-  ${helpSection()}${staffView()}${isSimple()?'':cashCountHistory()}${referralCard()}${own?'<h3>Download your data</h3>'+exportButtons():''}
-  ${own?`<h3>Shop details</h3>
-  <div class="row"><div>${esc(S.shop.name)}<small>${esc(S.shop.phone||'No phone')} · KRA PIN ${esc(S.shop.kra_pin||'not set')}</small></div><button class="s" onclick="shopForm()">Edit</button></div>
+  ${own?`<div class="row"><div><span>Plan</span> · ${esc(planName(S.shop.plan))}${S.shop.is_branch?' (from main shop)':''}<small class="${S.shop.paid_until&&S.shop.paid_until<=soon(5)?'low':''}">Paid until ${esc(S.shop.paid_until||'-')}</small></div>${S.shop.is_branch?'':'<button class="s" onclick="showPlans()">Renew / upgrade</button>'}</div>`:`<p><small>Paid until ${esc(S.shop.paid_until||'-')}</small></p>`}
+  ${own?sec('shop','🏪 Shop details',`<div class="row"><div>${esc(S.shop.name)}<small>${esc(S.shop.phone||'No phone')} · KRA PIN ${esc(S.shop.kra_pin||'not set')}</small></div><button class="s" onclick="shopForm()">Edit</button></div>
   <div class="row"><div>How customers pay you<small>${payLine()?esc(payLine()):'Not set. Shown on receipts and debt reminders.'}</small></div><button class="s" onclick="shopForm()">Edit</button></div>
   <div class="row"><div>Receipt message<small>${esc(footer())}</small></div><button class="s" onclick="shopForm()">Edit</button></div>
   <p><button class="s" onclick="testPrint()">🖨 Print a test receipt</button></p>
-  ${S.shop.plan=='premium'&&!S.shop.is_branch?`<div class="row"><div>Branches<small>${S.shop.branches||0} of 2 extra shops used</small></div>${(S.shop.branches||0)<2?'<button class="s" onclick="addBranch()">Add branch</button>':''}</div>`:''}`:''}
-  ${own&&!S.shop.is_branch?`<div class="row"><div>Subscription payments<small>What you have paid for Duka</small></div><button class="s" onclick="payHistory()">View</button></div>`:''}
-  <h3>Account</h3><div class="row"><div>${esc(S.email||'')}<small>${own?'Owner':'Staff'}</small></div><button class="s" onclick="pwForm()">Change password</button></div>
-  <p><small>Shop type: ${esc((TYPES.find(t=>t[0]==S.shop.type)||[0,S.shop.type])[1])}</small></p>
-  <h3>Settings</h3>${own?modeRow():''}<div class="tools"><button class="s" onclick="toggleTheme()">🌗 Switch light / dark</button><button class="s" onclick="setLang(LANG=='sw'?'en':'sw')">🌐 ${LANG=='sw'?'English':'Kiswahili'}</button></div>
-  <button onclick="logout()">Log out</button>${own&&!S.shop.is_branch?deleteZone():''}`}};
+  ${S.shop.plan=='premium'&&!S.shop.is_branch?`<div class="row"><div>Branches<small>${S.shop.branches||0} of 2 extra shops used</small></div>${(S.shop.branches||0)<2?'<button class="s" onclick="addBranch()">Add branch</button>':''}</div>`:''}
+  ${main?`<div class="row"><div>Subscription payments<small>What you have paid for Duka</small></div><button class="s" onclick="payHistory()">View</button></div>`:''}`):''}
+  ${own?sec('team','👥 Staff and cash counts',staffView()+(isSimple()?'':cashCountHistory())):''}
+  ${own?sec('data','📤 Download your data',exportButtons()):''}
+  ${referralCard()?sec('invite','🎁 Invite a shop, get a free month',referralCard()):''}
+  ${sec('account','⚙️ Account and settings',`<div class="row"><div>${esc(S.email||'')}<small>${own?'Owner':'Staff'} · ${esc((TYPES.find(t=>t[0]==S.shop.type)||[0,S.shop.type])[1])}</small></div><button class="s" onclick="pwForm()">Change password</button></div>
+  ${own?modeRow():''}<div class="tools"><button class="s" onclick="toggleTheme()">🌗 Switch light / dark</button><button class="s" onclick="setLang(LANG=='sw'?'en':'sw')">🌐 ${LANG=='sw'?'English':'Kiswahili'}</button></div>`)}
+  ${sec('help','❓ How do I…?',helpSection(),false)}
+  <p><button style="width:100%" onclick="logout()">Log out</button></p>
+  ${main?sec('delete','🗑 Delete my shop',deleteZone(),false):''}`}};
 
 // Tap anywhere on a product to add it.
 function plist(){const q=S.q.toLowerCase();return S.products.filter(p=>(p.name+' '+(p.variant||'')+' '+(p.category||'')+' '+(p.sku||'')).toLowerCase().includes(q)).map(p=>
@@ -115,9 +117,16 @@ async function sendSms(id,btn){if(S.shop.plan!='premium'){alert('SMS reminders a
  const {error}=await sb.functions.invoke('send-sms',{body:{shop_id:S.shop.id,customer_id:id}});btn.disabled=false;
  if(error){let m=error.message;try{m=(await error.context.json()).error||m}catch(e){}return alert(m)}alert('SMS sent ✔')}
 
+// One product at a time, in its own sheet so the stock list stays at the top of the screen.
+function productForm(){closeEdit();document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>Add one product</h3>
+ <input id="pn" placeholder="Name" maxlength="120">${cfg().sku?`<div class="ib"><input id="sk" maxlength="64" placeholder="SKU / barcode (optional)"><button class="s" onclick="scanInto('sk')">📷</button></div>`:''}${cfg().cat||cfg().var?`<div class="g">${cfg().cat?'<input id="pc" maxlength="60" placeholder="Category (optional)">':''}${cfg().var?`<input id="pv" placeholder="${cfg().varph}">`:''}</div>`:''}
+ <div class="g"><input id="pb" type="number" step="any" inputmode="decimal" placeholder="Buy price"><input id="ps" type="number" step="any" inputmode="decimal" placeholder="Sell price"></div>
+ <div class="g"><input id="pq" type="number" step="any" inputmode="decimal" placeholder="Quantity in stock"><select id="pu">${unitsFor().map(u=>`<option>${u}</option>`).join('')}</select></div>
+ <label class="lb">Warn me when stock reaches</label><input id="pr" type="number" step="any" value="5">${cfg().exp?'<label class="lb">Expiry date (earliest on the shelf)</label><input id="px" type="date">':''}
+ <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="addProduct()">Save product</button></div></div></div>`);setTimeout(()=>$('#pn')&&$('#pn').focus(),50)}
 async function addProduct(){const v=i=>{const e=$('#'+i);return e?e.value.trim():''};if(!v('pn'))return alert('Enter a name');
  const {error}=await sb.from('products').insert({shop_id:S.shop.id,name:v('pn'),buy_price:+v('pb')||0,sell_price:+v('ps')||0,stock_qty:+v('pq')||0,unit:v('pu'),category:v('pc')||null,variant:v('pv')||null,sku:v('sk')||null,expiry:v('px')||null,low_stock_at:v('pr')===''?5:(+v('pr')||0)});
- if(error)return alert(/products_shop_sku/.test(error.message)?'That barcode is already used by another product':error.message);await load();render()}
+ if(error)return alert(/products_shop_sku/.test(error.message)?'That barcode is already used by another product':error.message);const nm=v('pn');closeEdit();await load();saveCache();render();toast('✓ '+nm+' added')}
 
 // ---------- Stock list: search, sort, category ----------
 const cats=()=>[...new Set(S.products.map(p=>p.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
@@ -129,7 +138,7 @@ function stockList(){const q=(S.sq||'').toLowerCase().trim(),c=S.sc||'',srt=S.ss
   exp:(a,b)=>(a.expiry||'9999')<(b.expiry||'9999')?-1:1};
  L=L.sort(by[srt]||by.name);
  if(!L.length)return S.products.length?'<p>No products match.</p>':`<div class="card"><span class="pn">Add your stock the quick way</span><small>Pick from common items, type a list like an SMS, or scan barcodes.</small><p><button class="p" onclick="quickAdd()">⚡ Quick add</button></p></div>`;
- return L.map(p=>`<div class="row"><div>${pn(p)}<small>${kes(p.sell_price)}/${esc(p.unit)} · <span class="${p.stock_qty<=p.low_stock_at?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</span> · reorder at ${p.low_stock_at}${meta(p)}${srt=='value'?' · value '+kes(r2(p.stock_qty*p.buy_price)):''}</small></div><div><button class="s" onclick="restock('${p.id}')">+ Stock</button> <button class="s" onclick="editProduct('${p.id}')">Edit</button></div></div>`).join('')}
+ return L.map(p=>`<div class="row"><div>${pn(p)}<small>${kes(p.sell_price)}/${esc(p.unit)} · <span class="${p.stock_qty<=p.low_stock_at?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</span> · reorder at ${p.low_stock_at}${meta(p)}${srt=='value'?' · value '+kes(r2(p.stock_qty*p.buy_price)):''}</small></div><div class="act"><button class="s" onclick="restock('${p.id}')">+ Stock</button><button class="s" onclick="editProduct('${p.id}')">Edit</button></div></div>`).join('')}
 
 // ---------- Delivery (restock) with current buying price ----------
 function debtSwitch(){if(S.role!='owner'||isSimple())return'';const sup=S.dmode=='sup';

@@ -11,6 +11,12 @@ async function netFetch(...a){NET++;document.documentElement.classList.add('busy
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled)return;
  // Wait a moment: if the tap started a request, mark the button as working until it finishes.
  setTimeout(()=>{if(NET>0&&b.isConnected){b.classList.add('wait');b.disabled=true;NET_BTNS.add(b)}},40)},true);
+// Tidy screens: related things sit together in a titled card that the user can fold away.
+// Open/closed is remembered on this phone. A leading <h3> inside the body is dropped (the card has the title).
+const SEC=lsGet('duka:sec',true)||{};
+function sec(id,title,body,open=true,extra=''){body=String(body||'').trim().replace(/^<h3[^>]*>[\s\S]*?<\/h3>/,'');if(!body)return'';
+ const o=id in SEC?SEC[id]:open,m=title.match(/^([^\p{L}\s]+)\s+(.*)$/su),icon=m?`<i class="si">${m[1]}</i>`:'';
+ return`<details class="sec" ${o?'open':''} ontoggle="SEC['${id}']=this.open;lsSet('duka:sec',SEC)"><summary>${icon}<span>${m?m[2]:title}</span>${extra}</summary><div class="secb">${body}</div></details>`}
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{fetch:netFetch}});
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

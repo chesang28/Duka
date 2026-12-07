@@ -82,15 +82,20 @@ const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'}  $
   // 3) Type a list
   await page.click('button:has-text("⚡ Quick add")');
   await page.click('button:has-text("Type a list")');
+  check('type-a-list shows rows with columns', /Name\s*Buy\s*Sell\s*Qty\s*Unit/.test(await page.locator('#qa').innerText()) && (await page.locator('#qarows .qr').count()) >= 5);
+  const r0 = page.locator('#qarows .qr').nth(0).locator('input');
+  await r0.nth(0).fill('Tissue'); await r0.nth(1).fill('25'); await r0.nth(2).fill('30'); await r0.nth(3).fill('40');
+  check('typing in the last row adds a new one', (await page.locator('#qarows .qr').count()) >= 5);
+  await page.click('#qapaste summary');
   await page.fill('#qat', 'Cooking oil 1L 280 320 24bottle\nSoap 45 50 12\nRice 120 140 50 kg\nnonsense line');
   await page.click('button:has-text("Check my list")');
   const preview = await page.locator('#qap').innerText();
-  check('type-a-list preview shows 3 products', /Save 3 product/.test(preview));
-  check('type-a-list flags bad line', /Line\(s\) 4/.test(preview));
+  check('type-a-list preview shows the row + 3 pasted products', /Save 4 product/.test(preview) && /Tissue/.test(preview));
+  check('type-a-list flags bad line', /line\(s\) 4/i.test(preview));
   await page.screenshot({ path: OUT + 'ui-2-typelist.png' });
   await page.click('#qap button.p');
   await page.waitForTimeout(400);
-  check('total products after list', (await page.evaluate(() => __db.products.length)) === 6);
+  check('total products after list', (await page.evaluate(() => __db.products.length)) === 7);
 
   // 4) Stock list search + sort
   await page.fill('input[placeholder="Search stock"]', 'oil');

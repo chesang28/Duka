@@ -48,7 +48,7 @@ const R=[];const check=(n,ok,x='')=>R.push(`${ok?'PASS':'FAIL'}  ${n}${x?'  ('+x
  await page.fill('#pw0','oldpass123');await page.click('.sheet button:has-text("Save password")');await page.waitForTimeout(200);
  check('password changed',await page.evaluate(()=>__db.pw)==='newpass123');
  // Delete request with wrong then right name
- answer='nope';await page.click('button:has-text("Ask to delete my shop")');await page.waitForTimeout(200);
+ await page.click('details.sec:has-text("Delete my shop") > summary');answer='nope';await page.click('button:has-text("Ask to delete my shop")');await page.waitForTimeout(200);
  check('delete needs exact shop name',!/Deletion requested/.test(await page.locator('main').innerText()));
  answer='mama mboga shop';await page.click('button:has-text("Ask to delete my shop")');await page.waitForTimeout(300);
  check('delete request shown with cancel',/Deletion requested on/.test(await page.locator('main').innerText())&&await page.locator('button:has-text("Cancel the request")').count()===1);

@@ -144,7 +144,7 @@
     'Expiry watch (30 days)': 'Zinazokaribia kuisha muda (siku 30)', 'Nothing expiring soon.': 'Hakuna inayokaribia kuisha muda.',
     'Staff': 'Wafanyakazi', 'Staff email': 'Barua pepe ya mfanyakazi', 'Add staff': 'Ongeza mfanyakazi',
     'Active': 'Yuko hai', 'Waiting for them to sign up': 'Bado hajajisajili',
-    'Download your data': 'Pakua data yako', 'Customers': 'Wateja', 'Plan': 'Mpango', 'Plans': 'Mipango',
+    'Download your data': 'Pakua data yako', 'Buy': 'Nunua', 'Unit': 'Kipimo', '+ 5 more rows': '+ Mistari 5 zaidi', 'Clear rows': 'Futa mistari', '📋 Paste a list from WhatsApp or SMS instead': '📋 Bandika orodha kutoka WhatsApp au SMS', 'Put the list into rows': 'Weka orodha kwenye mistari', 'Cash and expenses': 'Pesa taslimu na matumizi', 'Charts and best sellers': 'Chati na zinazouzwa zaidi', 'Staff and cash counts': 'Wafanyakazi na hesabu za pesa', 'Account and settings': 'Akaunti na mipangilio', '➕ Add one product': '➕ Ongeza bidhaa moja', 'Add one product': 'Ongeza bidhaa moja', 'Customers': 'Wateja', 'Plan': 'Mpango', 'Plans': 'Mipango',
     'Renew / upgrade': 'Lipia / panda daraja', 'Upgrade': 'Panda daraja', 'Shop details': 'Maelezo ya duka',
     'KRA PIN': 'PIN ya KRA', 'Not set. It is printed on receipts.': 'Haijawekwa. Huchapishwa kwenye risiti.',
     'Branches': 'Matawi', 'Add branch': 'Ongeza tawi', 'Shop': 'Duka',

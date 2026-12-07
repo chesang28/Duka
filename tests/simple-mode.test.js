@@ -23,8 +23,10 @@ const R = []; const check = (n, ok, x = '') => R.push(`${ok ? 'PASS' : 'FAIL'}  
   check('Sell: bigger product rows', await page.locator('#pl .row').first().evaluate((el) => el.getBoundingClientRect().height >= 58));
   await page.click('nav button:has-text("More")'); m = await page.locator('main').innerText();
   check('More: help and Simple mode switch', /How do I…\?/.test(m) && /Simple mode/.test(m) && /Show all tools/.test(m));
-  await page.locator('details', { hasText: 'How do I sell on credit' }).locator('summary').click();
-  check('Help answer opens', /choose Debt under the cart/.test(await page.locator('details[open]').innerText()));
+  check('Help is folded away until needed', !(await page.locator('details.sec:has-text("How do I")').evaluate(d => d.open)));
+  await page.click('details.sec:has-text("How do I") > summary');
+  await page.locator('details.card', { hasText: 'How do I sell on credit' }).locator('summary').click();
+  check('Help answer opens', /choose Debt under the cart/.test(await page.locator('details.card[open]').innerText()));
   await page.click('button:has-text("Show all tools")'); await page.waitForTimeout(300);
   await page.click('nav button:has-text("Today")'); m = await page.locator('main').innerText();
   check('Full mode shows every tool again', /This week/.test(m) && /Cash in the drawer/.test(m) && /\+ Expense/.test(m) && /Net profit/.test(m));

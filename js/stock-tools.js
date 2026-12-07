@@ -127,21 +127,40 @@ function parseLine(line){let t=line.replace(/\b(ksh|kshs|kes|sh|shs|bob)\.?\b/gi
  if(uq>=0){qty=tail[uq].n;unit=tail[uq].u;const rest=tail.filter((_,i)=>i!=uq);if(rest.length>=2){buy=rest[0].n;sell=rest[1].n}else if(rest.length==1)sell=rest[0].n}
  else if(tail.length==3){buy=tail[0].n;sell=tail[1].n;qty=tail[2].n}else if(tail.length==2){sell=tail[0].n;qty=tail[1].n}else if(tail.length==1)sell=tail[0].n;
  return{name:name.slice(0,120),buy,sell,qty,unit}}
-function qaType(){return`<p class="lb">Write one product per line: <b>name, buying price, selling price, quantity</b>. Like an SMS. You can also paste a list from WhatsApp.</p>
- <div class="card"><small>Sugar 150 180 50kg<br>Bread 55 60 20<br>Omo 500g 120 140 24pkt<br>Matches 3 5</small><small>3 numbers = buy, sell, quantity · 2 numbers = sell, quantity · 1 number = sell</small></div>
- <textarea id="qat" rows="8" style="width:100%;padding:12px;margin:8px 0;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--card);color:var(--tx)" placeholder="Sugar 150 180 50kg" oninput="lsSet('duka:qat',this.value)">${esc(lsGet('duka:qat')||'')}</textarea>
- <button class="p" style="width:100%" onclick="qaCheck()">Check my list</button><div id="qap"></div>`}
-function qaCheck(){const lines=$('#qat').value.split(/\r?\n/),items=[],bad=[],units=unitsFor();
- lines.forEach((l,i)=>{if(!l.trim())return;const r=parseLine(l);if(!r||r.sell==null)return bad.push(i+1);
-  const unit=r.unit&&units.includes(r.unit)?r.unit:(r.unit||null);
-  const match=S.products.find(p=>p.name.toLowerCase()==r.name.toLowerCase()&&!p.variant);
-  items.push({name:r.name,variant:null,category:null,sku:null,unit,buy:r.buy,sell:r.sell,qty:r.qty,reorder:null,expiry:null,match})});
- if(!items.length)return $('#qap').innerHTML='<p class="low">No products found. Each line needs a name and at least a selling price, e.g. "Bread 60".</p>';
+// Rows: one product per row (name, buying price, selling price, quantity, unit). Kept on the phone until saved.
+const QR=()=>'duka:qarows:'+(S.shop&&S.shop.id);
+const qaRows=()=>{if(!S.qaRows){S.qaRows=lsGet(QR(),true)||[];}while(S.qaRows.length<5||S.qaRows[S.qaRows.length-1].n)S.qaRows.push({n:'',b:'',s:'',q:'',u:''});return S.qaRows};
+function qaRowSet(i,f,v){qaRows()[i][f]=v;lsSet(QR(),S.qaRows.filter(r=>r.n||r.b||r.s||r.q));
+ if(f=='n'&&v&&i==S.qaRows.length-1){S.qaRows.push({n:'',b:'',s:'',q:'',u:''});$('#qarows').insertAdjacentHTML('beforeend',qaRowHTML(S.qaRows.length-1))}}
+function qaRowHTML(i){const r=S.qaRows[i],U=unitsFor(),num=(f,ph)=>`<input type="number" step="any" inputmode="decimal" placeholder="${ph}" value="${esc(r[f])}" oninput="qaRowSet(${i},'${f}',this.value)">`;
+ return`<div class="qr"><input placeholder="${i==0?'e.g. Sugar':'Name'}" maxlength="120" value="${esc(r.n)}" oninput="qaRowSet(${i},'n',this.value)">${num('b','Buy')}${num('s','Sell')}${num('q','Qty')}
+ <select onchange="qaRowSet(${i},'u',this.value)">${[...new Set([...(r.u&&!U.includes(r.u)?[r.u]:[]),...U])].map(u=>`<option ${(r.u||U[0])==u?'selected':''}>${esc(u)}</option>`).join('')}</select></div>`}
+function qaType(){qaRows();return`<p class="lb">One product per row. Only the <b>name</b> and <b>selling price</b> are needed; buying price and quantity give you profit and stock alerts. A new row appears as you type.</p>
+ <div class="qr qh"><span>Name</span><span>Buy</span><span>Sell</span><span>Qty</span><span>Unit</span></div>
+ <div id="qarows">${S.qaRows.map((_,i)=>qaRowHTML(i)).join('')}</div>
+ <p><button class="s" onclick="for(let k=0;k<5;k++)S.qaRows.push({n:'',b:'',s:'',q:'',u:''});$('#qa').innerHTML=qaType()">+ 5 more rows</button> <button class="s" onclick="if(confirm('Clear all rows?')){S.qaRows=null;lsSet(QR(),'');$('#qa').innerHTML=qaType()}">Clear rows</button></p>
+ <details class="card" id="qapaste"><summary>📋 Paste a list from WhatsApp or SMS instead</summary>
+  <p class="lb">One product per line, e.g. <b>Sugar 150 180 50kg</b> (buy, sell, quantity) · <b>Bread 60 20</b> (sell, quantity) · <b>Matches 5</b> (sell).</p>
+  <textarea id="qat" rows="5" style="width:100%;padding:12px;margin:8px 0;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--bg);color:var(--tx)" placeholder="Sugar 150 180 50kg"></textarea>
+  <button class="s" onclick="qaPasteRows()">Put the list into rows</button></details>
+ <button class="p" style="width:100%;margin-top:10px" onclick="qaCheck()">Check my list</button><div id="qap"></div>`}
+// Turn pasted lines into rows; lines without a selling price are reported.
+function qaPasteRows(){const t=$('#qat');if(!t||!t.value.trim())return[];const bad=[];
+ const rows=qaRows().filter(r=>r.n||r.b||r.s||r.q);
+ t.value.split(/\r?\n/).forEach((l,i)=>{if(!l.trim())return;const r=parseLine(l);if(!r||r.sell==null)return bad.push(i+1);
+  rows.push({n:r.name,b:r.buy??'',s:r.sell,q:r.qty??'',u:r.unit||''})});
+ S.qaRows=rows;lsSet(QR(),rows);$('#qa').innerHTML=qaType();
+ if(bad.length)$('#qap').innerHTML=`<p class="low">Line(s) ${bad.join(', ')} need a selling price and were skipped.</p>`;return bad}
+function qaCheck(){const bad=$('#qat')&&$('#qat').value.trim()?qaPasteRows():[],units=unitsFor(),items=[],miss=[];
+ qaRows().forEach((r,i)=>{const n=String(r.n||'').trim();if(!n&&!r.s)return;if(!n||!(+r.s>0))return miss.push(i+1);
+  const u=r.u||units[0],match=S.products.find(p=>p.name.toLowerCase()==n.toLowerCase()&&!p.variant);
+  items.push({name:n.slice(0,120),variant:null,category:null,sku:null,unit:u,buy:+r.b>0?+r.b:null,sell:+r.s,qty:r.q!==''&&+r.q>=0?+r.q:null,reorder:null,expiry:null,match})});
+ if(!items.length)return $('#qap').innerHTML='<p class="low">Type at least one product with a name and a selling price.</p>';
  S.imp=items;
- $('#qap').innerHTML=`${bad.length?`<p class="low">Line(s) ${bad.join(', ')} need a selling price and were skipped.</p>`:''}
-  ${items.map(i=>`<div class="row"><div>${esc(i.name)}<small>${i.match?'update · ':''}buy ${i.buy!=null?kes(i.buy):'-'} · sell ${kes(i.sell)} · qty ${i.qty!=null?i.qty+' '+esc(i.unit||(i.match&&i.match.unit)||'pc'):'-'}</small></div></div>`).join('')}
-  <p class="lb">Check the numbers. If something is wrong, fix the line above and tap Check again.</p>
-  <button class="p" style="width:100%" onclick="if(!planFull(S.imp.filter(i=>!i.match).length)){lsSet('duka:qat','');runImport(this)}">Save ${items.length} product(s)</button>`}
+ $('#qap').innerHTML=`${bad.length?`<p class="low">Pasted line(s) ${bad.join(', ')} need a selling price and were skipped.</p>`:''}${miss.length?`<p class="low">Row(s) ${miss.join(', ')} need a name and a selling price and were skipped.</p>`:''}
+  ${items.map(i=>`<div class="row"><div>${esc(i.name)}<small>${i.match?'update · ':''}buy ${i.buy!=null?kes(i.buy):'-'} · sell ${kes(i.sell)} · qty ${i.qty!=null?i.qty+' '+esc(i.unit):'-'}</small></div></div>`).join('')}
+  <p class="lb">Check the numbers. If something is wrong, fix the row above and tap Check again.</p>
+  <button class="p" style="width:100%" onclick="if(!planFull(S.imp.filter(i=>!i.match).length)){S.qaRows=null;lsSet(QR(),'');runImport(this)}">Save ${items.length} product(s)</button>`}
 function planFull(n){if(S.shop.plan=='basic'&&S.products.length+n>300){alert(`Your Basic plan allows 300 products. This would bring you to ${S.products.length+n}. Upgrade to Standard for unlimited products.`);return true}return false}
 // 3) Scan to add: unknown barcodes open a short "new product" form
 function stockScanned(code){const p=S.products.find(x=>x.sku&&x.sku.toLowerCase()==code.toLowerCase());
