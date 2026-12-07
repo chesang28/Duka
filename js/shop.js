@@ -182,16 +182,18 @@ async function removeProduct(id){if(!confirm('Remove this product from your list
 
 S.invites=[];
 function staffView(){if(S.role!='owner')return'';
- return`<h3>Staff</h3><input id="se" type="email" placeholder="Staff email"><button class="p" onclick="invite()">Add staff</button>
- ${S.invites.map(i=>`<div class="row"><div>${esc(i.email)}<small>${i.user_id?'Active':'Waiting for them to sign up'} · ${permSummary(i.perms)}</small></div><div class="act"><button class="s" onclick="permForm('${i.id}')">Permissions</button><button class="s" onclick="rmStaff('${i.id}')">Remove</button></div></div>`).join('')}
- <p class="lb">Staff create their own account with this email, then log in. They never see profit, stock value or change products. Choose what else each person may do with Permissions.</p>`}
-async function invite(){const e=$('#se').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(e))return alert('Enter a valid email');
+ return`<h3>Staff</h3><input id="se" type="text" inputmode="email" placeholder="Staff phone number or email"><button class="p" onclick="invite()">Add staff</button>
+ ${S.invites.map(i=>`<div class="row"><div>${esc(who(i.email))}<small>${i.user_id?'Active':'Waiting for them to sign up'} · ${permSummary(i.perms)}</small></div><div class="act"><button class="s" onclick="permForm('${i.id}')">Permissions</button><button class="s" onclick="rmStaff('${i.id}')">Remove</button></div></div>`).join('')}
+ <p class="lb">Staff create their own account with this phone number or email, then log in. They never see profit, stock value or change products. Choose what else each person may do with Permissions.</p>`}
+async function invite(){const raw=$('#se').value.trim(),e=loginId(raw);if(!toMsisdn(raw)&&!/^\S+@\S+\.\S+$/.test(e))return alert('Enter a phone number (like 0712 345 678) or an email');
  const {error}=await sb.from('staff_invites').insert({shop_id:S.shop.id,email:e});if(error)return alert(error.message);await load();render()}
 async function rmStaff(id){if(!confirm('Remove this staff member?'))return;
  const {error}=await sb.rpc('remove_staff',{p_invite:id});if(error)return alert(error.message);await load();render()}
 async function voidSale(id){if(!confirm('Void this sale? Stock is put back and any debt from it is cancelled.'))return;
  const {error}=await sb.rpc('void_sale',{p_sale:id});if(error)return alert(error.message);await load();render()}
-async function forgot(){const e=$('#em').value.trim();if(!e)return alert('Type your email first, then tap Forgot password');
+async function forgot(){const e=$('#em').value.trim();if(!e)return alert('Type your phone number or email first, then tap Forgot password');
+ const ph=toMsisdn(e);if(ph){alert('Phone accounts are reset by the Duka team. WhatsApp opens now: send the message and we will help you.');
+  return window.open(`https://wa.me/${SUPPORT_PHONE}?text=${encodeURIComponent('Hello Duka, please reset my password. My login phone number: 0'+ph.slice(3))}`,'_blank')}
  const {error}=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});
  alert(error?error.message:'If that email has an account, a reset link is on its way. Check your inbox and spam.')}
 function recoverView(){app.innerHTML=`<main class="c"><h1>New password</h1><input id="np" type="password" placeholder="New password (8+ characters)"><button class="p" onclick="setPw()">Save password</button></main>`}

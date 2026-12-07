@@ -57,7 +57,7 @@ function trendChart(R){const[f,t]=periodRange(),n=dSpan(f,t);if(n==1)return char
  return`<h3>Sales by day</h3><div class="bars">${days.map((d,i)=>`<div class="bar">${n<=10?`<small>${lab(v[i])}</small>`:''}<i style="height:${Math.max(3,Math.round(v[i]/mx*56))}px"></i><small>${n<=8?wkday(d):d.slice(8)}</small></div>`).join('')}</div>`}
 function topItems(R){const t=(R.top_items||[]).slice(0,5);if(!t.length)return'';
  return`<h3>Top sellers</h3>${t.map((x,i)=>`<div class="row"><div>${i+1}. ${esc(x.name)}<small>${fq(x.qty)} sold · profit ${kes(r2(x.profit))}</small></div><b>${kes(r2(x.revenue))}</b></div>`).join('')}`}
-function staffSales(R){if(S.role!='owner'||!(R.by_staff||[]).length)return'';const nm=u=>u==S.uid?'You':((S.team||[]).find(x=>x.user_id==u)||{}).email||'Staff';
+function staffSales(R){if(S.role!='owner'||!(R.by_staff||[]).length)return'';const nm=u=>u==S.uid?'You':who(((S.team||[]).find(x=>x.user_id==u)||{}).email)||'Staff';
  if(R.by_staff.length<2&&R.by_staff[0].user==S.uid&&!(S.team||[]).some(x=>x.role=='staff'))return'';
  return`<h3>Sales by staff</h3>${R.by_staff.map(x=>`<div class="row"><div>${esc(nm(x.user))}<small>${x.count} sale(s)</small></div><b>${kes(x.sales)}</b></div>`).join('')}`}
 // Expenses
@@ -94,7 +94,7 @@ async function saveCount(btn){const c=$('#ccc').value,fl=+$('#ccf').value||0;if(
  btn.disabled=true;lsSet(floatKey(),String(fl));
  const {error}=await sb.from('cash_counts').insert({shop_id:S.shop.id,day:today(),opening_float:fl,expected:expectedCash(S.rep,fl),counted:+c,note:$('#ccn').value.trim()||null});
  if(error){btn.disabled=false;return alert(error.message)}closeEdit();await loadReport().catch(()=>{});saveCache();render();toast('✓ Cash count saved')}
-function cashCountHistory(){const L=(S.counts||[]).slice(0,10);if(!L.length)return'';const nm=u=>u==S.uid?'you':((S.team||[]).find(x=>x.user_id==u)||{}).email||'staff';
+function cashCountHistory(){const L=(S.counts||[]).slice(0,10);if(!L.length)return'';const nm=u=>u==S.uid?'you':who(((S.team||[]).find(x=>x.user_id==u)||{}).email)||'staff';
  return`<h3>Cash counts</h3>${L.map(c=>`<div class="row"><div>${dLabel(c.day)} ${hm(c.created_at)}<small>expected ${kes(c.expected)} · counted ${kes(c.counted)} · by ${esc(nm(c.counted_by))}${c.note?' · '+esc(c.note):''}</small></div><b class="${+c.difference<0?'low':''}">${+c.difference==0?'✔':(+c.difference>0?'+':'')+kes(c.difference)}</b></div>`).join('')}`}
 // Order list for the supplier from "Running low"
 function orderList(){const low=S.products.filter(p=>p.stock_qty<=p.low_stock_at).sort((a,b)=>a.name.localeCompare(b.name));

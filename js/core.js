@@ -72,13 +72,24 @@ const isSimple=()=>!S.shop||S.shop.ui_mode!=='full';
 // App shortcuts and links can open a tab directly, e.g. ./#debts
 try{const h=location.hash.slice(1);if(['sell','stock','debts','today','more'].includes(h))S.tab=h}catch(e){}
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Nairobi'});
+// Phone-number accounts (for people without email). Behind the scenes the login is "2547…@phone.duka.invalid":
+// that address can never receive mail. Created by the phone-auth function; shown to people as 07….
+const PHONE_DOMAIN='phone.duka.invalid';
+const toMsisdn=v=>{const d=String(v||'').replace(/[\s\-()]/g,'').replace(/^\+/,'');if(/^254[17]\d{8}$/.test(d))return d;if(/^0[17]\d{8}$/.test(d))return'254'+d.slice(1);if(/^[17]\d{8}$/.test(d))return'254'+d;return null};
+const loginId=v=>{const m=toMsisdn(v);return m?m+'@'+PHONE_DOMAIN:String(v||'').trim().toLowerCase()};
+const who=e=>{const m=String(e||'').match(/^254(\d{9})@phone\.duka\.invalid$/i);return m?'0'+m[1]:String(e||'')};
+const isPhoneLogin=e=>/@phone\.duka\.invalid$/i.test(String(e||''));
+async function phoneAuth(action,phone,password){const h={'Content-Type':'application/json',apikey:SUPABASE_KEY};
+ if(action=='reset'){const {data}=await sb.auth.getSession();h.Authorization='Bearer '+(data.session&&data.session.access_token)}
+ const r=await netFetch(SUPABASE_URL+'/functions/v1/phone-auth',{method:'POST',headers:h,body:JSON.stringify({action,phone,password})});
+ const j=await r.json().catch(()=>({error:'Could not reach Duka. Check your internet and try again.'}));return r.ok?{ok:true}:{error:j.error||'Something went wrong',code:j.code}}
 
 function authView(){S.inApp=false;const ref=REF_FROM_LINK;app.innerHTML=`<main class="c auth"><div class="ah"><h1>Duka</h1><button class="s" onclick="setLang(LANG=='sw'?'en':'sw')">🌐 ${LANG=='sw'?'English':'Kiswahili'}</button></div>
 <p class="tag">Know your shop's money, every day.<small>Sales, stock and debts on your phone. Works without internet.</small></p>
 ${ref?`<div class="ob">Invited with code ${esc(ref)}: create an account to start your 30 days free.</div>`:''}
 ${authPreview()}
 <p><button class="p big" style="width:100%" onclick="startDemo()">👀 Try a demo shop (no sign-up)</button></p>
-<div class="card af"><input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
+<div class="card af"><input id="em" type="text" inputmode="email" placeholder="Phone number or email" autocomplete="username"><input id="pw" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
 <div class="ab"><button class="p" onclick="auth('in')">Log in</button><button onclick="auth('up')">Create account</button></div>
 <p class="lb"><a href="#" onclick="forgot();return false">Forgot password?</a> · 30 days free, no payment needed</p></div>
 <details class="sec more-info"><summary><i class="si">💡</i><span>Why shops use Duka · Prices</span></summary><div class="secb">
@@ -89,7 +100,10 @@ ${authPreview()}
 <div class="card"><span class="pn">📴 Works without internet</span><small>Keep selling when the network is down. Receipts by WhatsApp or printer.</small></div></div>
 <h3>Simple pricing</h3><p class="lb">Start with 30 days free, with all Standard features. Pay by M-Pesa. Save up to 2 months when you pay yearly.</p>${pricingHTML()}</div></details>
 <p class="lb foot"><a href="home.html">What is Duka?</a> · <a href="https://wa.me/${SUPPORT_PHONE}" target="_blank" rel="noopener">WhatsApp ${PAY_TO}</a><br>By creating an account you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p></main>`;startPreview()}
-async function auth(m){const e=$('#em').value.trim(),p=$('#pw').value;
+async function auth(m){const raw=$('#em').value.trim(),p=$('#pw').value,ph=toMsisdn(raw),e=loginId(raw);
+ if(!ph&&!/^\S+@\S+\.\S+$/.test(raw))return alert('Type your phone number (like 0712 345 678) or your email');
+ if(m=='up'&&p.length<8)return alert('Password must be 8 or more characters');
+ if(m=='up'&&ph){const x=await phoneAuth('signup',raw,p);if(x.error)return alert(x.error);m='in'}
  const r=m=='in'?await sb.auth.signInWithPassword({email:e,password:p}):await sb.auth.signUp({email:e,password:p});
  if(r.error)return alert(r.error.message);
  if(!r.data.session)return alert('Check your email to confirm, then log in.');boot()}

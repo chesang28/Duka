@@ -27,10 +27,10 @@ function adminShops(){const f=S.af||'all',cnt=k=>k=='all'?S.adm.length:S.adm.fil
  return`<div class="chips per">${AF.map(([k,l])=>`<button class="s${f==k?' on':''}" onclick="S.af='${k}';adminRender()">${l} (${cnt(k)})</button>`).join('')}</div>
  <input placeholder="Search shop, owner email, phone or agent" value="${esc(S.aq||'')}" oninput="S.aq=this.value;$('#al').innerHTML=adminList()"><div id="al">${adminList()}</div>`}
 function adminList(){const q=(S.aq||'').toLowerCase(),f=S.af||'all',typ=t=>(TYPES.find(x=>x[0]==t)||[0,t])[1];
- const L=S.adm.filter(s=>(f=='all'||shopStatus(s)[f])&&[s.name,s.owner_email,s.phone,s.agent_code,s.referred_by].join(' ').toLowerCase().includes(q));
+ const L=S.adm.filter(s=>(f=='all'||shopStatus(s)[f])&&[s.name,s.owner_email,who(s.owner_email),s.phone,s.agent_code,s.referred_by].join(' ').toLowerCase().includes(q));
  if(f=='expiring'||f=='expired')L.sort((a,b)=>(a.paid_until||'')<(b.paid_until||'')?-1:1);
  return L.map(s=>{const st=shopStatus(s),par=s.parent_id&&S.adm.find(x=>x.id==s.parent_id);
-  return`<div class="row"><div>${esc(s.name)} · <b>${esc(planName(s.plan))}</b><small>${esc(s.owner_email||'no owner')}${s.phone?' · '+esc(s.phone):''} · ${esc(typ(s.type))} · ${s.members} user(s) · ${s.products} products</small>
+  return`<div class="row"><div>${esc(s.name)} · <b>${esc(planName(s.plan))}</b><small>${esc(who(s.owner_email)||'no owner')}${s.phone?' · '+esc(s.phone):''} · ${esc(typ(s.type))} · ${s.members} user(s) · ${s.products} products</small>
   ${par||s.agent_code||s.referred_by?`<small>${par?'Branch of '+esc(par.name):''}${s.agent_code?' Agent '+esc(s.agent_code):''}${s.referred_by?' Referred by '+esc(s.referred_by):''}</small>`:''}
   <small><span class="${st.expired?'low':st.expiring?'ex':''}">${st.expired?'EXPIRED '+esc(s.paid_until):st.expiring?`Ends in ${st.days} day(s): ${esc(s.paid_until)}`:'Paid until '+esc(s.paid_until||'-')}</span> · 30 days: ${kes(s.sales_30d)}${st.last?' · last sale '+esc(st.last):' · no sales yet'}${st.inactive&&!st.expired?' · <span class="ex">not selling</span>':''}</small>
   ${s.deletion_requested_at?`<small class="low">Owner asked to delete this shop on ${esc(String(s.deletion_requested_at).slice(0,10))}</small>`:''}</div>
@@ -86,8 +86,13 @@ function adminGrowth(){const G=S.growth||[];if(!G.length)return'<p>No data yet.<
  <h3>Shops by month</h3>${[...G].reverse().map(g=>`<div class="row"><div>${esc(g.month)}<small>${g.new_shops} new · ${g.paying} paying at month end · <span class="${+g.lost?'low':''}">${g.lost} stopped paying</span></small></div><b>${kes(g.revenue)}</b></div>`).join('')}
  <p class="lb">"Stopped paying" = paying at the end of the previous month but not at the end of this one. Gifts and reversed payments are left out.</p>`}
 // --- Settings: switches and announcement
+// Phone accounts cannot get a reset email, so the admin sets a new password after checking who is asking.
+function phoneResetCard(){return`<div class="card"><span class="pn">🔑 Reset a phone account's password</span><small>Check it is really the owner (call them back on that number), then set a new password and tell them.</small>
+ <input id="rp_ph" type="tel" placeholder="Phone number, like 0712 345 678"><input id="rp_pw" type="text" placeholder="New password (8+ characters)"><button class="p" onclick="adminPhoneReset()">Set new password</button></div>`}
+async function adminPhoneReset(){const ph=$('#rp_ph').value.trim(),pw=$('#rp_pw').value;if(!toMsisdn(ph))return alert('Enter a Kenyan mobile number');if(pw.length<8)return alert('Password must be 8 or more characters');
+ const x=await phoneAuth('reset',ph,pw);if(x.error)return alert(x.error);$('#rp_pw').value='';alert('Password changed. Tell the owner their new password.')}
 function adminSettings(){const st=S.settings||{},an=st.announcement||{};
- return`<h3>Switches</h3>
+ return`${phoneResetCard()}<h3>Switches</h3>
  <label class="row" style="cursor:pointer"><div>Pay now with M-Pesa (STK Push)<small>Turn on only after the Daraja keys are saved in Supabase (see SETUP.md).</small></div><input type="checkbox" style="width:22px;height:22px;margin:0" ${st.mpesa_stk_enabled?'checked':''} onchange="adminSwitch('mpesa_stk_enabled',this)"></label>
  <label class="row" style="cursor:pointer"><div>SMS debt reminders (Premium)<small>Turn on only after the Africa's Talking keys are saved in Supabase.</small></div><input type="checkbox" style="width:22px;height:22px;margin:0" ${st.sms_enabled?'checked':''} onchange="adminSwitch('sms_enabled',this)"></label>
  <h3>Announcement to all shops</h3><p class="lb">Shown at the top of the app for everyone who logs in, until they close it.</p>

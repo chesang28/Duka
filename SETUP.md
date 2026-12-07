@@ -2,6 +2,17 @@
 
 Everything below is already built and deployed. Each feature stays off until its keys are added.
 
+## 0. Phone-number accounts (already on, no keys needed)
+
+People without email sign up with their phone number and a password. The `phone-auth` edge function
+(deployed with JWT check off; it checks the admin itself) creates the account already confirmed, with the
+login `2547XXXXXXXX@phone.duka.invalid`. That address can never receive mail, so no email or SMS is sent and it costs nothing.
+
+- **Forgot password (phone account):** the app opens WhatsApp to support. Call the person back on that number to
+  check it is them, then in the app go to **Admin → Settings → Reset a phone account's password**.
+- **Staff:** owners can add staff by phone number; the staff member signs up with that same number.
+- Later, once SMS is switched on (section 2), password reset by SMS code can be added.
+
 ## 1. Automatic M-Pesa payments (STK Push)
 
 1. Get a **Lipa na M-Pesa Paybill or Till** for JOEDFRAME TECHNOLOGIES.

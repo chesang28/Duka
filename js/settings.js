@@ -24,7 +24,7 @@ function testPrint(){showReceipt({id:'TEST0000-0000',test:true,created_at:new Da
 const PERMS=[['credit','Sell on credit (debt)'],['void','Void sales from the last 30 minutes'],['expenses','Record expenses'],['discount','Change prices / give discounts']];
 const permSummary=p=>{p=p||{};const on=PERMS.filter(([k])=>p[k]!==undefined?p[k]:k!='discount').length;return on==PERMS.length?'full access':on+' of '+PERMS.length+' permissions'};
 function permForm(id){const i=S.invites.find(x=>x.id==id),p=i.perms||{};closeEdit();
- document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>Permissions · ${esc(i.email)}</h3>
+ document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>Permissions · ${esc(who(i.email))}</h3>
  <p class="lb">Every staff member can sell for cash or M-Pesa, record debt payments and count the cash. They never see profit or change products.</p>
  ${PERMS.map(([k,l])=>`<label class="row" style="cursor:pointer"><span>${l}</span><input type="checkbox" id="pm_${k}" style="width:22px;height:22px;margin:0" ${(p[k]!==undefined?p[k]:k!='discount')?'checked':''}></label>`).join('')}
  <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="savePerms('${id}',this)">Save</button></div></div></div>`)}

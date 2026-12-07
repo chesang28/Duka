@@ -1151,3 +1151,12 @@ grant execute on function public.svc_mpesa_prepare(uuid,uuid,text,int), public.s
 -- Future tables and functions start closed, too.
 alter default privileges in schema public revoke all on tables from anon, authenticated;
 alter default privileges in schema public revoke execute on functions from public, anon, authenticated;
+
+-- ============================ PHONE-NUMBER ACCOUNTS (migration duka_05_phone_login) ============================
+-- Used only by the phone-auth edge function (service role) to find a phone account when the admin resets its password.
+create function public.svc_user_by_email(p_email text) returns uuid
+language sql security definer set search_path = public, auth as $$
+  select id from auth.users where lower(email) = lower(p_email) limit 1;
+$$;
+revoke all on function public.svc_user_by_email(text) from public, anon, authenticated;
+grant execute on function public.svc_user_by_email(text) to service_role;
