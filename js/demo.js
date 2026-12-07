@@ -96,6 +96,7 @@ function demoBackend(db) {
       if (table == 'products' && rows.some((r) => r.sku && db.products.some((p) => p.active && p.sku && p.sku.toLowerCase() == r.sku.toLowerCase()))) return { data: null, error: { message: 'duplicate key value violates unique constraint "products_shop_sku"' } };
       if (table == 'sales' && rows.some((r) => db.sales.some((s) => s.id == r.id))) return { data: null, error: { code: '23505', message: 'duplicate' } };
       if (table == 'cash_counts') rows.forEach((r) => (r.difference = r2(r.counted - r.expected)));
+      if (table == 'staff_invites') rows.forEach((r) => (r.join_code = /@phone\.duka\.invalid$/.test(r.email) ? String(Math.floor(Math.random() * 1e6)).padStart(6, '0') : null)); // like the database trigger
       (db[table] = db[table] || []).push(...rows);
       if (table == 'sale_items') rows.forEach((i) => { const p = db.products.find((x) => x.id == i.product_id); if (p) p.stock_qty = rq(p.stock_qty - i.qty); });
       return ok(st.single ? rows[0] : rows);

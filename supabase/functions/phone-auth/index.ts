@@ -2,6 +2,8 @@
 // A phone account is an ordinary Supabase user whose login is "<254…>@phone.duka.invalid".
 // The ".invalid" domain can never receive mail, and the account is created already confirmed,
 // so no email or SMS is ever sent. The app turns a typed phone number into that login.
+// Because the number is not proven, a phone login never claims staff invites automatically:
+// staff with a phone login join with the owner's 6-digit join code (public.join_shop).
 //
 //   POST {action:"signup", phone, password}            → anyone (rate-limited per IP)
 //   POST {action:"reset",  phone, password}  + admin JWT → platform admin sets a new password
@@ -49,6 +51,9 @@ Deno.serve(async (req) => {
   if (body.action === "signup") {
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
     if (limited(ip)) return json({ error: "Too many new accounts from this network. Try again in an hour." }, 429);
+    // Shared limit across all instances: at most 60 new phone accounts per hour.
+    const { data: recent } = await admin.rpc("svc_phone_signups_last_hour");
+    if ((recent as number) >= 60) return json({ error: "Many people are signing up right now. Please try again in a few minutes." }, 429);
     const { error } = await admin.auth.admin.createUser({
       email, password: pw, email_confirm: true, user_metadata: { phone: "0" + m.slice(3), login: "phone" },
     });

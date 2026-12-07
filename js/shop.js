@@ -183,10 +183,11 @@ async function removeProduct(id){if(!confirm('Remove this product from your list
 S.invites=[];
 function staffView(){if(S.role!='owner')return'';
  return`<h3>Staff</h3><input id="se" type="text" inputmode="email" placeholder="Staff phone number or email"><button class="p" onclick="invite()">Add staff</button>
- ${S.invites.map(i=>`<div class="row"><div>${esc(who(i.email))}<small>${i.user_id?'Active':'Waiting for them to sign up'} · ${permSummary(i.perms)}</small></div><div class="act"><button class="s" onclick="permForm('${i.id}')">Permissions</button><button class="s" onclick="rmStaff('${i.id}')">Remove</button></div></div>`).join('')}
- <p class="lb">Staff create their own account with this phone number or email, then log in. They never see profit, stock value or change products. Choose what else each person may do with Permissions.</p>`}
+ ${S.invites.map(i=>`<div class="row"><div>${esc(who(i.email))}<small>${i.user_id?'Active':i.join_code?`Join code <b class="jc">${esc(i.join_code)}</b>: give it to them (only to them)`:'Waiting for them to sign up'} · ${permSummary(i.perms)}</small></div><div class="act"><button class="s" onclick="permForm('${i.id}')">Permissions</button><button class="s" onclick="rmStaff('${i.id}')">Remove</button></div></div>`).join('')}
+ <p class="lb">Staff create their own account with this phone number or email, then log in. Staff added by phone number also type the join code shown here. They never see profit, stock value or change products. Choose what else each person may do with Permissions.</p>`}
 async function invite(){const raw=$('#se').value.trim(),e=loginId(raw);if(!toMsisdn(raw)&&!/^\S+@\S+\.\S+$/.test(e))return alert('Enter a phone number (like 0712 345 678) or an email');
- const {error}=await sb.from('staff_invites').insert({shop_id:S.shop.id,email:e});if(error)return alert(error.message);await load();render()}
+ const {error}=await sb.from('staff_invites').insert({shop_id:S.shop.id,email:e});if(error)return alert(error.message);await load();render();
+ if(toMsisdn(raw)){const i=(S.invites||[]).find(x=>x.email==e);if(i&&i.join_code)alert(`Added. Give ${who(e)} this join code: ${i.join_code}\nThey sign up with their phone number, then type the code.`)}}
 async function rmStaff(id){if(!confirm('Remove this staff member?'))return;
  const {error}=await sb.rpc('remove_staff',{p_invite:id});if(error)return alert(error.message);await load();render()}
 async function voidSale(id){if(!confirm('Void this sale? Stock is put back and any debt from it is cancelled.'))return;

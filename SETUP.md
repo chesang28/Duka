@@ -10,7 +10,11 @@ login `2547XXXXXXXX@phone.duka.invalid`. That address can never receive mail, so
 
 - **Forgot password (phone account):** the app opens WhatsApp to support. Call the person back on that number to
   check it is them, then in the app go to **Admin → Settings → Reset a phone account's password**.
-- **Staff:** owners can add staff by phone number; the staff member signs up with that same number.
+- **Staff:** owners can add staff by phone number. Because a phone sign-up does not prove the number, the staff member
+  is NOT joined automatically: the owner sees a 6-digit **join code** next to the invite and gives it only to that person,
+  who types it after signing up. Five wrong codes lock the invite (remove and add again to get a new code).
+- **Limits:** 5 new phone accounts per network per hour, and 60 in total per hour.
+- **Someone registered my number first:** the admin checks who really owns the number and resets that account's password.
 - Later, once SMS is switched on (section 2), password reset by SMS code can be added.
 
 ## 1. Automatic M-Pesa payments (STK Push)

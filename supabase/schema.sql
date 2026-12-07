@@ -1160,3 +1160,66 @@ language sql security definer set search_path = public, auth as $$
 $$;
 revoke all on function public.svc_user_by_email(text) from public, anon, authenticated;
 grant execute on function public.svc_user_by_email(text) to service_role;
+
+-- ============================ PHONE STAFF JOIN CODES (migrations duka_06, duka_07) ============================
+-- A phone login does not prove the number, so it never claims staff invites automatically
+-- (claim_invites skips @phone.duka.invalid). The owner gives a 6-digit join code instead.
+alter table public.staff_invites add column join_code text, add column join_tries int not null default 0;
+
+create or replace function public.claim_invites() returns void
+language plpgsql security definer set search_path = public as $$
+declare e text;
+begin
+  if auth.uid() is null then return; end if;
+  -- Only a CONFIRMED real email can claim staff invites (prevents signing up with someone else's address).
+  -- Phone logins (@phone.duka.invalid) must use join_shop() with the owner's join code instead.
+  select lower(u.email) into e from auth.users u where u.id = auth.uid() and u.email_confirmed_at is not null;
+  if e is null or e like '%@phone.duka.invalid' then return; end if;
+  insert into shop_members (shop_id, user_id, role)
+    select shop_id, auth.uid(), 'staff' from staff_invites where lower(email) = e and user_id is null
+  on conflict do nothing;
+  update staff_invites set user_id = auth.uid() where lower(email) = e and user_id is null;
+end $$;
+
+-- A new phone invite gets a random join code (set by the database, not the browser). Only the owner can read it (RLS).
+create function private.phone_invite_code() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if lower(new.email) like '%@phone.duka.invalid' then
+    new.join_code := lpad((floor(random() * 1000000))::int::text, 6, '0'); new.join_tries := 0;
+  else new.join_code := null; end if;
+  return new;
+end $$;
+create trigger staff_invites_phone_code before insert on public.staff_invites
+  for each row execute function private.phone_invite_code();
+
+-- Staff with a phone login join the shop that invited this number, with its join code. 5 wrong tries lock the invite.
+-- Errors are returned (not raised) so that a wrong try is saved.
+create function public.join_shop(p_code text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare e text; inv staff_invites%rowtype; sname text;
+begin
+  if auth.uid() is null then return jsonb_build_object('error', 'Not signed in'); end if;
+  select lower(u.email) into e from auth.users u where u.id = auth.uid();
+  select * into inv from staff_invites where lower(email) = e and user_id is null order by created_at desc limit 1 for update;
+  if not found then return jsonb_build_object('error', 'No shop has added this phone number as staff. Ask the owner to add it.'); end if;
+  if inv.join_tries >= 5 then return jsonb_build_object('error', 'Too many wrong codes. Ask the owner to remove and add you again.'); end if;
+  if inv.join_code is null or inv.join_code <> btrim(coalesce(p_code, '')) then
+    update staff_invites set join_tries = join_tries + 1 where id = inv.id;
+    return jsonb_build_object('error', 'Wrong join code. Check it with the shop owner.');
+  end if;
+  insert into shop_members (shop_id, user_id, role) values (inv.shop_id, auth.uid(), 'staff') on conflict do nothing;
+  update staff_invites set user_id = auth.uid(), join_code = null where id = inv.id;
+  select name into sname from shops where id = inv.shop_id;
+  return jsonb_build_object('shop', sname);
+end $$;
+revoke all on function public.join_shop(text) from public, anon;
+grant execute on function public.join_shop(text) to authenticated;
+
+-- phone-auth refuses new phone accounts when 60 were made in the last hour (shared by all function instances).
+create function public.svc_phone_signups_last_hour() returns int
+language sql security definer set search_path = public, auth as $$
+  select count(*)::int from auth.users where email like '%@phone.duka.invalid' and created_at > now() - interval '1 hour';
+$$;
+revoke all on function public.svc_phone_signups_last_hour() from public, anon, authenticated;
+grant execute on function public.svc_phone_signups_last_hour() to service_role;

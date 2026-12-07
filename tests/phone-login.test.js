@@ -14,6 +14,8 @@ const R = []; const check = (n, ok, x = '') => R.push(`${ok ? 'PASS' : 'FAIL'}  
       return r.fulfill({ status: exists ? 409 : 200, contentType: 'application/json', body: JSON.stringify(exists ? { error: 'This phone number already has an account. Tap Log in.', code: 'exists' } : { ok: true }) }); }
     if (/auth\/v1\/token/.test(u)) { calls.push(['token', JSON.parse(body)]);
       return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials' }) }); }
+    if (/rpc\/join_shop/.test(u)) { calls.push(['join', JSON.parse(body)]); const ok = JSON.parse(body).p_code == '123456';
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ok ? { shop: 'Mama Shop' } : { error: 'Wrong join code. Check it with the shop owner.' }) }); }
     if (/auth\/v1\/signup/.test(u)) { calls.push(['signup', JSON.parse(body)]); return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); }
     return r.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
   });
@@ -50,6 +52,23 @@ const R = []; const check = (n, ok, x = '') => R.push(`${ok ? 'PASS' : 'FAIL'}  
   await page.fill('#em', '0712345678'); await page.click('text=Forgot password?'); await page.waitForTimeout(200);
   const op = await page.evaluate(() => window.__opened || '');
   check('phone forgot password opens WhatsApp', /wa\.me\/.*0712345678/.test(decodeURIComponent(op)), op.slice(0, 60));
+
+  // Phone staff join a shop with the owner's code (they never join automatically)
+  await page.evaluate(() => { S.email = '254712345678@phone.duka.invalid'; window.boot = () => { window.__booted = true; }; setupView(); });
+  check('phone login sees "join code" box', await page.locator('#jc').count() === 1);
+  alerts.length = 0; await page.fill('#jc', '111111'); await page.click('button:has-text("Join shop")'); await page.waitForTimeout(300);
+  check('wrong join code explained', alerts.some((a) => /Wrong join code/.test(a)));
+  alerts.length = 0; await page.fill('#jc', '123456'); await page.click('button:has-text("Join shop")'); await page.waitForTimeout(300);
+  check('right join code joins the shop', alerts.some((a) => /Welcome to Mama Shop/.test(a)) && await page.evaluate(() => window.__booted === true));
+  await page.evaluate(() => { S.email = 'owner@shop.co.ke'; setupView(); });
+  check('email login has no join-code box', await page.locator('#jc').count() === 0);
+
+  // Owner adds staff by phone in the demo: a join code is shown
+  await page.reload(); await page.waitForSelector('#em'); await page.click('button:has-text("Try a demo shop")'); await page.waitForSelector('nav');
+  await page.click('nav button:has-text("More")'); await page.click('details.sec:has-text("Staff") > summary');
+  alerts.length = 0; await page.fill('#se', '0722 111 222'); await page.click('button:has-text("Add staff")'); await page.waitForTimeout(400);
+  const staff = await page.locator('main').innerText();
+  check('owner sees the join code for a phone invite', /0722111222[\s\S]*Join code \d{6}/.test(staff) && alerts.some((a) => /join code: \d{6}/.test(a)));
 
   // Display helpers
   const d = await page.evaluate(() => [who('254712345678@phone.duka.invalid'), who('a@b.co'), loginId('0112 345678'), toMsisdn('12345')]);

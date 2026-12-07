@@ -110,7 +110,11 @@ async function auth(m){const raw=$('#em').value.trim(),p=$('#pw').value,ph=toMsi
 function setupView(){S.inApp=false;app.innerHTML=`<main class="c"><h1>Set up your shop</h1><p>30 days free.</p>
 <input id="sn" placeholder="Shop name"><input id="sp" placeholder="Shop phone (optional)"><select id="st">${TYPES.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select><p><small>Choose carefully: this decides which fields your shop sees, and only we can change it later.</small></p>
 <label class="lb">Referral or agent code (optional)</label><input id="sr" value="${esc(savedRef())}" style="text-transform:uppercase">
-<button class="p" onclick="createShop()">Start</button> <button onclick="logout()">Log out</button></main>`}
+<button class="p" onclick="createShop()">Start</button> <button onclick="logout()">Log out</button>
+${isPhoneLogin(S.email)?`<div class="card" style="margin-top:18px"><span class="pn">👥 Working in someone else's shop?</span><small>Type the 6-digit join code the owner gave you.</small><input id="jc" inputmode="numeric" maxlength="6" placeholder="Join code"><button class="p" onclick="joinShop()">Join shop</button></div>`:''}</main>`}
+async function joinShop(){const c=$('#jc').value.replace(/\D/g,'');if(c.length!=6)return alert('The join code has 6 numbers');
+ const {data,error}=await sb.rpc('join_shop',{p_code:c});if(error)return alert(error.message);if(data&&data.error)return alert(data.error);
+ alert('Welcome to '+data.shop+'!');boot()}
 async function createShop(){const n=$('#sn').value.trim();if(!n)return alert('Enter the shop name');
  const {error}=await sb.rpc('create_shop',{p_name:n,p_phone:$('#sp').value.trim()||null,p_type:$('#st').value,p_ref:$('#sr').value.trim()||null});
  if(error&&/code was not found/i.test(error.message)){lsSet('duka:ref','');$('#sr').value='';
