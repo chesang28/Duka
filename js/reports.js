@@ -26,13 +26,13 @@ function periodPicker(){const k=S.per||'today',[f,t]=periodRange();
  ${f!=t?`<p class="lb">${dLabel(f)} – ${dLabel(t)}</p>`:(k!='today'?`<p class="lb">${dLabel(f)}</p>`:'')}`}
 function setPeriod(k){S.per=k;if(k=='custom'&&!S.pf){S.pf=dAdd(today(),-6);S.pt=today()}refreshReport()}
 async function refreshReport(){S.rep=null;render();try{await loadReport()}catch(e){if(!isNet(e))alert(e.message||e)}render()}
-async function loadReport(){if(!S.shop)return;const sid=S.shop.id,[f,t]=periodRange(),[pf,pt]=prevRange(),own=S.role=='owner';
+async function loadReport(){if(!S.shop)return;const sid=S.shop.id,[f,t]=periodRange(),[pf,pt]=prevRange(),own=S.role=='owner',month=loadMonth().catch(()=>{});
  const [a,b,e,c,tm]=await Promise.all([sb.rpc('shop_report',{p_shop:sid,p_from:f,p_to:t}),sb.rpc('shop_report',{p_shop:sid,p_from:pf,p_to:pt}),
   sb.from('expenses').select('id,label,category,amount,paid_from,spent_on,created_at').eq('shop_id',sid).gte('spent_on',f).lte('spent_on',t).order('spent_on',{ascending:false}).limit(200),
   sb.from('cash_counts').select('*').eq('shop_id',sid).order('created_at',{ascending:false}).limit(20),
   own&&!S.team?sb.rpc('shop_team',{p_shop:sid}):Promise.resolve({data:S.team||null})]);
  const err=[a,b,e,c].find(r=>r.error);if(err)throw err.error;
- S.rep=a.data;S.repPrev=b.data;S.exps=e.data||[];S.counts=c.data||[];if(tm&&tm.data)S.team=tm.data}
+ await month;S.rep=a.data;S.repPrev=b.data;S.exps=e.data||[];S.counts=c.data||[];if(tm&&tm.data)S.team=tm.data}
 const pct=(a,b)=>!(+b)?null:Math.round((a-b)/b*100);
 function delta(a,b,label){const p=pct(+a,+b);if(p===null)return'';return`<small class="${p<0?'low':''}">${p>0?'↑':p<0?'↓':'='} ${Math.abs(p)}% vs ${label}</small>`}
 function reportCards(R,P){const[, ,lbl]=prevRange(),own=S.role=='owner',rp=reports()&&own;

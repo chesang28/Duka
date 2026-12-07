@@ -17,8 +17,8 @@ const VIEWS={
   const expiry=cfg().exp&&S.products.some(p=>p.expiry)?S.products.filter(p=>p.expiry&&p.expiry<=soon(30)).sort((a,b)=>a.expiry<b.expiry?-1:1).map(p=>`<div class="row">${pn(p)}<span class="ex">${p.expiry<=today()?'EXPIRED ':''}${p.expiry}</span></div>`).join('')||'<p>Nothing expiring soon.</p>':'';
   const upsell=own?`<div class="card"><span class="pn">See your profit, stock value and best sellers</span><small>Included in Standard and Premium.</small><p><button class="s" onclick="showPlans()">Upgrade</button></p></div>`:'';
   return`${S.members&&S.members.length>1?shopSwitcher():''}<div class="hero"><small>${new Date().toLocaleDateString('en-KE',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Nairobi'})}</small><h2>Habari, ${esc(S.shop.name)} 👋</h2></div>
-  ${onboardingCard()}${simple?'':periodPicker()}${R?(simple?simpleCards(R):reportCards(R,S.repPrev)):'<p class="lb">Loading…</p>'}
-  <div class="tools">${!simple&&can('expenses')?'<button class="p" onclick="expenseForm()">+ Expense</button>':''}<button class="${simple?'p':''}" onclick="shareSummary()">📤 Send today's summary on WhatsApp</button></div>
+  ${onboardingCard()}${simple?'':periodPicker()}${R?moneyHero(R,S.repPrev)+bestSeller(R)+(simple?simpleCards(R):reportCards(R,S.repPrev)):'<p class="lb">Loading…</p>'}
+  <div class="tools">${!simple&&can('expenses')?'<button class="p" onclick="expenseForm()">+ Expense</button>':''}<button class="${simple?'p':''}" onclick="shareSummary()">📤 Send today's summary on WhatsApp</button></div>${isTodayRange()?savedCard():''}
   ${simple?'':sec('cash','💰 Cash and expenses',(R&&isTodayRange()?cashCheckCard(R):'')+expenseList())}
   ${simple?'':sec('charts','📊 Charts and best sellers',(R?payMixR(R):'')+(reports()?(R?trendChart(R)+topItems(R)+staffSales(R):''):upsell),true)}
   ${isTodayRange()?sec('recent','🧾 Recent sales',recent()):''}
@@ -44,7 +44,7 @@ const VIEWS={
 
 // Tap anywhere on a product to add it.
 function plist(){const q=S.q.toLowerCase();return S.products.filter(p=>(p.name+' '+(p.variant||'')+' '+(p.category||'')+' '+(p.sku||'')).toLowerCase().includes(q)).map(p=>
- `<div class="row tap" onclick="add('${p.id}')"><div>${pn(p)}<small>${kes(p.sell_price)}/${esc(p.unit)} · ${fq(p.stock_qty)} ${esc(p.unit)} left</small></div><button class="s">+ Add</button></div>`).join('')||'<p>No products. Add some in Stock.</p>'}
+ `<div class="row tap" onclick="add('${p.id}')"><div>${pIcon(p)}${pn(p)}<small>${kes(p.sell_price)}/${esc(p.unit)} · ${fq(p.stock_qty)} ${esc(p.unit)} left</small></div><button class="s">+ Add</button></div>`).join('')||'<p>No products. Add some in Stock.</p>'}
 // Loose goods sold by weight, volume or length get quick amounts and "sell by money".
 const LOOSE={kg:[.25,.5,1,2],L:[.25,.5,1,2],m:[.5,1,2,5],g:[100,250,500,1000],ml:[100,250,500,1000]};
 const rq=n=>Math.round(n*1e4)/1e4, r2=n=>Math.round(n*100)/100;
@@ -138,7 +138,7 @@ function stockList(){const q=(S.sq||'').toLowerCase().trim(),c=S.sc||'',srt=S.ss
   exp:(a,b)=>(a.expiry||'9999')<(b.expiry||'9999')?-1:1};
  L=L.sort(by[srt]||by.name);
  if(!L.length)return S.products.length?'<p>No products match.</p>':`<div class="card"><span class="pn">Add your stock the quick way</span><small>Pick from common items, type a list like an SMS, or scan barcodes.</small><p><button class="p" onclick="quickAdd()">⚡ Quick add</button></p></div>`;
- return L.map(p=>`<div class="row"><div>${pn(p)}<small>${kes(p.sell_price)}/${esc(p.unit)} · <span class="${p.stock_qty<=p.low_stock_at?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</span>${p.stock_qty<=p.low_stock_at?' · reorder at '+p.low_stock_at:''}${meta(p)}${srt=='value'?' · value '+kes(r2(p.stock_qty*p.buy_price)):''}</small></div><div class="act"><button class="s" onclick="restock('${p.id}')">+ Stock</button><button class="s" onclick="editProduct('${p.id}')">Edit</button></div></div>`).join('')}
+ return L.map(p=>`<div class="row"><div>${pIcon(p)}${pn(p)}<small>${kes(p.sell_price)}/${esc(p.unit)} · <span class="${p.stock_qty<=p.low_stock_at?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</span>${p.stock_qty<=p.low_stock_at?' · reorder at '+p.low_stock_at:''}${meta(p)}${srt=='value'?' · value '+kes(r2(p.stock_qty*p.buy_price)):''}</small></div><div class="act"><button class="s" onclick="restock('${p.id}')">+ Stock</button><button class="s" onclick="editProduct('${p.id}')">Edit</button></div></div>`).join('')}
 
 // ---------- Delivery (restock) with current buying price ----------
 function debtSwitch(){if(S.role!='owner'||isSimple())return'';const sup=S.dmode=='sup';

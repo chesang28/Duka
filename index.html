@@ -82,6 +82,31 @@ details.sec>summary>span{flex:1}.si{font-style:normal;width:1.5em;text-align:cen
 .sec .row,.sec .card{background:var(--bg)}.sec .bars{background:var(--bg)}
 .toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--accent);color:var(--on);padding:8px 16px;border-radius:20px;z-index:60;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.3);pointer-events:none}
 @media print{body *{visibility:hidden}#rcpt,#rcpt *{visibility:visible}#rcpt{position:absolute;left:0;top:0;width:58mm;padding:0;border-radius:0;font-size:11px}@page{margin:3mm}}
+
+/* At a glance (v21) */
+.pe{font-style:normal;font-size:24px;position:absolute;left:0;top:50%;transform:translateY(-50%);width:34px;text-align:center}.row>div:has(>.pe){position:relative;padding-left:42px}
+.mh{display:flex;align-items:center;gap:14px;padding:16px;margin:0 0 10px}
+.mhr{position:relative;width:84px;height:84px;flex:none}.mhr.tap{cursor:pointer}
+.mhr span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px}
+.ring{width:84px;height:84px;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:8}
+.ring .rt{stroke:var(--line)}.ring .rf{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .9s ease}.ring .rf.done{stroke:#5fb37a}
+.mht{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}.mht small{color:var(--mut)}
+.mht b{font-size:32px;line-height:1.1;letter-spacing:-.01em}
+.chip{font-size:13px;font-weight:600;padding:2px 9px;border-radius:12px}.chip.up{background:rgba(95,179,122,.18);color:#5fb37a}.chip.dn{background:rgba(217,120,106,.18);color:var(--rose)}
+.bs{display:flex;flex-direction:column;gap:2px;padding:12px 16px;margin:0 0 10px}.bs span{color:var(--mut);font-size:14px}.bs b{font-size:18px}
+.big4 .card:last-child:nth-child(odd){grid-column:span 2}
+.sv{margin:10px 0;padding:16px;border:1px solid var(--gold)}.sv>b{display:block;font-size:30px;margin:2px 0}.sv>small{display:block;color:var(--mut)}
+.svg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.svg div{background:var(--bg);border-radius:10px;padding:10px 8px;text-align:center;font-size:20px}
+.svg b{display:block;font-size:14px;margin-top:4px}.svg small{display:block;font-size:11px;color:var(--mut);line-height:1.25}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:70;overflow:hidden}.confetti i{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;animation:fall 2.3s ease-in forwards}
+@keyframes fall{to{top:105%;transform:translateX(30px) rotate(540deg)}}
+.auth .ah{display:flex;justify-content:space-between;align-items:center}.auth .ah h1{margin:0}
+.auth .tag{font-size:20px;font-weight:600;margin:8px 0 14px}.auth .tag small{display:block;font-size:14px;font-weight:400;color:var(--mut);margin-top:4px}
+.pv{padding:6px 12px 10px;margin-bottom:12px}.pv .mh{padding:10px 0;margin:0}.pv .row{margin:4px 0;min-height:0;padding:8px 12px;font-size:15px;background:var(--bg)}
+.pvn{animation:pvin .5s ease}@keyframes pvin{from{opacity:0;transform:translateY(-8px)}}
+.auth .big{padding:15px;font-size:17px}.af{padding:14px;margin:12px 0}.af input{margin-bottom:8px}.ab{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.auth .foot{text-align:center;margin-top:18px}
+@media (prefers-reduced-motion:reduce){.pvn,.confetti i,.ring .rf{animation:none;transition:none}}
 </style></head><body>
 <div id="app"></div>
 <script src="vendor/supabase-js-2.45.4.js"></script>
@@ -94,6 +119,7 @@ details.sec>summary>span{flex:1}.si{font-style:normal;width:1.5em;text-align:cen
 <script src="js/admin.js"></script>
 <script src="js/stock-tools.js"></script>
 <script src="js/reports.js"></script>
+<script src="js/wow.js"></script>
 <script src="js/suppliers.js"></script>
 <script src="js/onboarding.js"></script>
 <script src="js/demo.js"></script>

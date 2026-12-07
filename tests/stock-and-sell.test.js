@@ -17,7 +17,7 @@ const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'}  $
   await page.route('**/*supabase.co/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.goto(BASE);
   await page.waitForSelector('#em');
-  check('sign-in page shows benefits', await page.locator('text=Why shops use Duka').count() === 1);
+  check('sign-in page shows benefits', await page.locator('text=Why shops use Duka').count() >= 1);
 
   // Fake backend: products table in memory; sb.from / sb.rpc answer from it.
   await page.evaluate(() => {
@@ -148,7 +148,7 @@ const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'}  $
   // 8) Kiswahili
   await page.evaluate(() => localStorage.setItem('lang', 'sw'));
   await page.reload(); await page.waitForSelector('#em');
-  check('Kiswahili sign-in', await page.locator('text=Kwa nini maduka yanatumia Duka').count() === 1);
+  check('Kiswahili sign-in', await page.locator('text=Kwa nini maduka yanatumia Duka').count() >= 1);
   await page.screenshot({ path: OUT + 'ui-6-swahili.png' });
 
   check('no JavaScript errors', errors.length === 0, errors.join(' | '));

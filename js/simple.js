@@ -7,8 +7,8 @@ function simpleCards(R) {
   const profitCard = reports() && S.role == 'owner'
     ? `<div class="card">Profit today<b>${kes(r2(R.gross_profit))}</b><small>sales minus buying price</small></div>`
     : `<div class="card">New debt<b>${kes(R.new_debt)}</b><small>given on credit today</small></div>`;
+  // "Sales today" is the big number above (moneyHero), so it is not repeated here.
   return `<div class="big4">
-  <div class="card">Sales today<b>${kes(R.sales_total)}</b><small>${R.sales_count} sale(s)</small></div>
   <div class="card">Money in<b>${kes(moneyIn)}</b><small>cash and M-Pesa</small></div>
   <div class="card">Owed to you<b>${kes(owed())}</b><small>${debtors()} customer(s)</small></div>
   ${profitCard}</div>`;

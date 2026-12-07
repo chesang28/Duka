@@ -73,20 +73,22 @@ const isSimple=()=>!S.shop||S.shop.ui_mode!=='full';
 try{const h=location.hash.slice(1);if(['sell','stock','debts','today','more'].includes(h))S.tab=h}catch(e){}
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Nairobi'});
 
-function authView(){S.inApp=false;const ref=REF_FROM_LINK;app.innerHTML=`<main class="c"><h1>Duka</h1><p>Sales, stock and debts for your shop.</p>
+function authView(){S.inApp=false;const ref=REF_FROM_LINK;app.innerHTML=`<main class="c auth"><div class="ah"><h1>Duka</h1><button class="s" onclick="setLang(LANG=='sw'?'en':'sw')">🌐 ${LANG=='sw'?'English':'Kiswahili'}</button></div>
+<p class="tag">Know your shop's money, every day.<small>Sales, stock and debts on your phone. Works without internet.</small></p>
 ${ref?`<div class="ob">Invited with code ${esc(ref)}: create an account to start your 30 days free.</div>`:''}
-<p><button class="p" style="width:100%" onclick="startDemo()">👀 Try a demo shop (no sign-up)</button></p>
-<p><button class="s" onclick="setLang(LANG=='sw'?'en':'sw')">🌐 ${LANG=='sw'?'English':'Kiswahili'}</button> <a href="home.html">What is Duka?</a></p>
-<input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password (8+ characters)">
-<button class="p" onclick="auth('in')">Log in</button> <button onclick="auth('up')">Create account</button><p><a href="#" onclick="forgot();return false">Forgot password?</a></p>
-<p class="lb">By creating an account you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p>
+${authPreview()}
+<p><button class="p big" style="width:100%" onclick="startDemo()">👀 Try a demo shop (no sign-up)</button></p>
+<div class="card af"><input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
+<div class="ab"><button class="p" onclick="auth('in')">Log in</button><button onclick="auth('up')">Create account</button></div>
+<p class="lb"><a href="#" onclick="forgot();return false">Forgot password?</a> · 30 days free, no payment needed</p></div>
+<details class="sec more-info"><summary><i class="si">💡</i><span>Why shops use Duka · Prices</span></summary><div class="secb">
 <h3>Why shops use Duka</h3><div class="why">
 <div class="card"><span class="pn">🔍 See what is missing from your shelves</span><small>Count your stock and Duka shows, in shillings, what has disappeared: theft, mistakes or damage. Many shops save more than the monthly fee.</small></div>
 <div class="card"><span class="pn">⚡ Your whole shop ready in minutes</span><small>Load your stock list in one go instead of typing item by item. On Premium, we load it for you.</small></div>
 <div class="card"><span class="pn">📒 Never forget who owes you</span><small>Every debt recorded, with reminders on WhatsApp or SMS.</small></div>
 <div class="card"><span class="pn">📴 Works without internet</span><small>Keep selling when the network is down. Receipts by WhatsApp or printer.</small></div></div>
-<h3>Simple pricing</h3><p class="lb">Start with 30 days free, with all Standard features. Pay by M-Pesa. Save up to 2 months when you pay yearly.</p>${pricingHTML()}
-<p class="lb">Questions? <a href="https://wa.me/${SUPPORT_PHONE}" target="_blank" rel="noopener">WhatsApp ${PAY_TO}</a></p></main>`}
+<h3>Simple pricing</h3><p class="lb">Start with 30 days free, with all Standard features. Pay by M-Pesa. Save up to 2 months when you pay yearly.</p>${pricingHTML()}</div></details>
+<p class="lb foot"><a href="home.html">What is Duka?</a> · <a href="https://wa.me/${SUPPORT_PHONE}" target="_blank" rel="noopener">WhatsApp ${PAY_TO}</a><br>By creating an account you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p></main>`;startPreview()}
 async function auth(m){const e=$('#em').value.trim(),p=$('#pw').value;
  const r=m=='in'?await sb.auth.signInWithPassword({email:e,password:p}):await sb.auth.signUp({email:e,password:p});
  if(r.error)return alert(r.error.message);

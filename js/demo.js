@@ -41,6 +41,8 @@ function demoData() {
   // Products the demo shows as running low
   products.find((p) => p.name == 'Salt').stock_qty = 4; products.find((p) => p.name == 'Toothpaste').stock_qty = 3;
   expenses.push({ id: uid(), shop_id: sid, category: 'Electricity', label: 'Tokens', amount: 1000, paid_from: 'mpesa', spent_on: nbDate(ago(6)), created_at: ago(6) });
+  // A stock-take last week found 3 kg of sugar and 2 bars of soap missing
+  [['Sugar', -3], ['Bar soap', -2]].forEach(([n, c]) => stock_movements.push({ id: uid(), shop_id: sid, product_id: products.find((p) => p.name == n).id, change: c, reason: 'stocktake', created_at: ago(4) }));
   const jane = customers[0];
   debt_payments.push({ id: uid(), shop_id: sid, customer_id: jane.id, amount: 300, method: 'mpesa', mpesa_code: 'SKL2DEMO1', created_at: ago(2) });
   const supplier = { id: uid(), shop_id: sid, name: 'Kabarnet Wholesalers', phone: '0722000000', active: true, created_at: ago(15) };
