@@ -8,6 +8,12 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Duka</title>
 <style>
+button.wait{position:relative;color:transparent!important;pointer-events:none}
+button.wait::after{content:'';position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid currentColor;border-color:#0f766e transparent #0f766e transparent;border-radius:50%;animation:spin .7s linear infinite}
+button.p.wait::after,button.on.wait::after{border-color:#fff transparent #fff transparent}
+html.busy body::before{content:'';position:fixed;top:0;left:0;right:0;height:3px;z-index:9999;background:linear-gradient(90deg,transparent,#0f766e,transparent);background-size:50% 100%;background-repeat:no-repeat;animation:netbar 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes netbar{from{background-position:-50% 0}to{background-position:150% 0}}
+@media (prefers-reduced-motion:reduce){button.wait::after,html.busy body::before{animation-duration:3s}}
 *{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:#f4f6f5;color:#1a1a1a}
 main{padding:14px 14px 90px;max-width:560px;margin:auto}main.c{padding-top:60px}
 input,select{width:100%;padding:12px;margin:5px 0;border:1px solid #cbd5d1;border-radius:10px;font:inherit;background:#fff}

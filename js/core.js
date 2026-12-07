@@ -1,7 +1,17 @@
 // Duka · Config, pricing, helpers, start-up, offline sales queue, branches.
 // Plain browser script: loaded in order by index.html and shares the page's global scope.
 const SUPABASE_URL='https://jglyafgrpnfkqhqhrxnb.supabase.co', SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpnbHlhZmdycG5ma3FocWhyeG5iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1ODkyNTMsImV4cCI6MjExMjE2NTI1M30.Gl3v65cSEUKXHIJ7DQLfGNBlEujU1ckcAU5LWUuF0z0';
-const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+// Live feedback: every request goes through netFetch, so a tapped button shows it is working
+// (spinner, can't be tapped twice) and a thin bar runs along the top until the server answers.
+let NET=0;const NET_BTNS=new Set();
+function netDone(){if(NET>0)return;document.documentElement.classList.remove('busy');
+ NET_BTNS.forEach(b=>{b.classList.remove('wait');b.disabled=false});NET_BTNS.clear()}
+async function netFetch(...a){NET++;document.documentElement.classList.add('busy');
+ try{return await fetch(...a)}finally{NET--;setTimeout(netDone,0)}}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled)return;
+ // Wait a moment: if the tap started a request, mark the button as working until it finishes.
+ setTimeout(()=>{if(NET>0&&b.isConnected){b.classList.add('wait');b.disabled=true;NET_BTNS.add(b)}},40)},true);
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{fetch:netFetch}});
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kes=n=>'KES '+Number(n||0).toLocaleString('en-KE');
