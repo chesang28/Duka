@@ -99,7 +99,7 @@ ${authPreview()}
 <div class="card"><span class="pn">📒 Never forget who owes you</span><small>Every debt recorded, with reminders on WhatsApp or SMS.</small></div>
 <div class="card"><span class="pn">📴 Works without internet</span><small>Keep selling when the network is down. Receipts by WhatsApp or printer.</small></div></div>
 <h3>Simple pricing</h3><p class="lb">Start with 30 days free, with all Standard features. Pay by M-Pesa. Save up to 2 months when you pay yearly.</p>${pricingHTML()}</div></details>
-<p class="lb foot"><a href="home.html">What is Duka?</a> · <a href="https://wa.me/${SUPPORT_PHONE}" target="_blank" rel="noopener">WhatsApp ${PAY_TO}</a><br>By creating an account you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p></main>`;startPreview()}
+<p class="lb foot">Duka ${APP_VERSION} · <a href="home.html">What is Duka?</a> · <a href="https://wa.me/${SUPPORT_PHONE}" target="_blank" rel="noopener">WhatsApp ${PAY_TO}</a><br>By creating an account you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p></main>`;startPreview()}
 async function auth(m){const raw=$('#em').value.trim(),p=$('#pw').value,ph=toMsisdn(raw),e=loginId(raw);
  if(!ph&&!/^\S+@\S+\.\S+$/.test(raw))return alert('Type your phone number (like 0712 345 678) or your email');
  if(m=='up'&&p.length<8)return alert('Password must be 8 or more characters');

@@ -54,11 +54,16 @@ async function adminDelete(id){const s=S.adm.find(x=>x.id==id);if(prompt(`Perman
 ['saveSupplier','saveSupplierPay','savePurchase','supplierPage','removeSupplier','adminGift','adminReverse','adminPayAgent','adminSwitch','adminSaveAnn','adminTab','saveShop','savePerms','savePw','payHistory','reqDelete','adminDelete','saveExpense','deleteExpense','saveCount','cashCount','addProduct','restock','saveRestock','showImport','runImport','stkApply','saveCustomer','savePayment','customerView','removeCustomer','saveEdit','removeProduct','invite','rmStaff','voidSale','createShop','editKra','addBranch','sendSms','payStk','exportData','loadAdmin','showPlans']
  .forEach(n=>{const f=window[n];if(typeof f!='function')return;window[n]=function(...a){if(!navigator.onLine)return alert('You are offline. This needs internet. Selling still works offline.');return f.apply(this,a)}});
 if('serviceWorker' in navigator){
- addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(reg=>setInterval(()=>reg.update().catch(()=>{}),30*60e3)).catch(()=>{}));
+ // Look for a new version when the app opens, every 30 minutes, and every time it comes back to the front
+ // (an installed app on a phone is often resumed from the background instead of reopened).
+ addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(reg=>{const chk=()=>reg.update().catch(()=>{});
+  setInterval(chk,30*60e3);document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')chk()});addEventListener('online',chk)}).catch(()=>{}));
  let hadController=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadController){hadController=true;return}
   const busy=Object.keys(S.cart||{}).length||document.querySelector('.modal');
-  if(!busy)location.reload();else S.updateReady=true})}
+  if(!busy)location.reload();else{S.updateReady=true;showUpdateBar()}})}
+// Busy (cart or form open): offer the update instead of reloading under the user's hands.
+function showUpdateBar(){if(document.getElementById('upd'))return;document.body.insertAdjacentHTML('beforeend','<button id="upd" class="p" onclick="location.reload()">✨ New version ready: tap to update</button>')}
 setInterval(()=>{if(S.updateReady&&!Object.keys(S.cart||{}).length&&!document.querySelector('.modal'))location.reload()},15000);
 
 boot();

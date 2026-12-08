@@ -39,7 +39,7 @@ const VIEWS={
   ${sec('account','⚙️ Account and settings',`<div class="row"><div>${esc(who(S.email))}<small>${own?'Owner':'Staff'} · ${esc((TYPES.find(t=>t[0]==S.shop.type)||[0,S.shop.type])[1])}</small></div><button class="s" onclick="pwForm()">Change password</button></div>
   ${own?modeRow():''}<div class="tools"><button class="s" onclick="toggleTheme()">🌗 Switch light / dark</button><button class="s" onclick="setLang(LANG=='sw'?'en':'sw')">🌐 ${LANG=='sw'?'English':'Kiswahili'}</button></div>`)}
   ${sec('help','❓ How do I…?',helpSection(),false)}
-  <p><button style="width:100%" onclick="logout()">Log out</button></p>
+  <p><button style="width:100%" onclick="logout()">Log out</button></p><p class="lb ver">Duka ${APP_VERSION}</p>
   ${main?sec('delete','🗑 Delete my shop',deleteZone(),false):''}`}};
 
 // Tap anywhere on a product to add it.
