@@ -1,7 +1,7 @@
 // Duka · Tab screens, selling and checkout, receipts, stock list, deliveries.
 // Plain browser script: loaded in order by index.html and shares the page's global scope.
 const VIEWS={
- sell:()=>`<div class="ib"><input placeholder="Search product" value="${esc(S.q)}" oninput="S.q=this.value;$('#pl').innerHTML=plist()" onkeydown="if(event.key=='Enter')scanAdd(this)"><button class="s" onclick="scanInto(null,sellScanned)">📷</button></div><div id="pl">${plist()}</div><div id="cart">${cartView()}</div>`,
+ sell:()=>`<div class="ib"><input placeholder="Search product" value="${esc(S.q)}" oninput="S.q=this.value;$('#pl').innerHTML=plist()" onkeydown="if(event.key=='Enter')scanAdd(this)"><button class="s" onclick="scanInto(null,sellScanned)">📷</button></div><div id="pl" class="pg">${plist()}</div><div id="cart">${cartView()}</div>`,
  stock:()=>`<div class="tools"><button class="p" onclick="quickAdd()">⚡ Quick add</button><button onclick="productForm()">➕ Add one product</button>${isSimple()?'':`<button onclick="scanInto(null,stockScanned)">📷 Scan to add</button><button onclick="stocktake()">📋 Stock-take</button><button onclick="showImport()">📥 Excel</button>${S.products.length?`<button onclick="exportData('stock',this)">📤 Download</button>`:''}`}</div>
   <h3>Stock (${S.products.length})</h3>${S.products.length?`<div class="ib"><input placeholder="Search stock" value="${esc(S.sq||'')}" oninput="S.sq=this.value;$('#stl').innerHTML=stockList()">${isSimple()?'':'<button class="s" onclick="scanInto(null,stockScanned)">📷</button>'}</div>
   ${isSimple()?'':`<div class="g"><select onchange="S.ss=this.value;$('#stl').innerHTML=stockList()">${[['name','A to Z'],['low','Running low first'],['qty','Least stock first'],['value','Highest stock value'],...(cfg().exp?[['exp','Expiring soonest']]:[])].map(([v,l])=>`<option value="${v}" ${(S.ss||'name')==v?'selected':''}>${l}</option>`).join('')}</select>
@@ -17,8 +17,9 @@ const VIEWS={
   const expiry=cfg().exp&&S.products.some(p=>p.expiry)?S.products.filter(p=>p.expiry&&p.expiry<=soon(30)).sort((a,b)=>a.expiry<b.expiry?-1:1).map(p=>`<div class="row">${pn(p)}<span class="ex">${p.expiry<=today()?'EXPIRED ':''}${p.expiry}</span></div>`).join('')||'<p>Nothing expiring soon.</p>':'';
   const upsell=own?`<div class="card"><span class="pn">See your profit, stock value and best sellers</span><small>Included in Standard and Premium.</small><p><button class="s" onclick="showPlans()">Upgrade</button></p></div>`:'';
   return`${S.members&&S.members.length>1?shopSwitcher():''}<div class="hero"><small>${new Date().toLocaleDateString('en-KE',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Nairobi'})}</small><h2>Habari, ${esc(S.shop.name)} 👋</h2></div>
-  ${onboardingCard()}${simple?'':periodPicker()}${R?moneyHero(R,S.repPrev)+bestSeller(R)+(simple?simpleCards(R):reportCards(R,S.repPrev)):'<p class="lb">Loading…</p>'}
-  <div class="tools">${!simple&&can('expenses')?'<button class="p" onclick="expenseForm()">+ Expense</button>':''}<button class="${simple?'p':''}" onclick="shareSummary()">📤 Send today's summary on WhatsApp</button></div>${isTodayRange()?savedCard():''}
+  ${onboardingCard()}${simple?'':periodPicker()}${R?moneyHero(R,S.repPrev):''}
+  <div class="qa"><button onclick="go('sell')"><i>🛒</i><span>New sale</span></button><button onclick="go('debts')"><i>📒</i><span>Debts</span></button>${own?`<button onclick="go('stock')"><i>📦</i><span>Stock</span></button>`:''}${!simple&&can('expenses')?'<button onclick="expenseForm()"><i>➕</i><span>+ Expense</span></button>':''}<button onclick="shareSummary()"><i>📤</i><span>Send today's summary</span></button></div>
+  ${R?bestSeller(R)+(simple?simpleCards(R):reportCards(R,S.repPrev)):'<p class="lb">Loading…</p>'}${isTodayRange()?savedCard():''}
   ${simple?'':sec('cash','💰 Cash and expenses',(R&&isTodayRange()?cashCheckCard(R):'')+expenseList())}
   ${simple?'':sec('charts','📊 Charts and best sellers',(R?payMixR(R):'')+(reports()?(R?trendChart(R)+topItems(R)+staffSales(R):''):upsell),true)}
   ${isTodayRange()?sec('recent','🧾 Recent sales',recent()):''}
@@ -28,35 +29,39 @@ const VIEWS={
 };
 
 // Tap anywhere on a product to add it.
-function plist(){const q=S.q.toLowerCase();return S.products.filter(p=>(p.name+' '+(p.variant||'')+' '+(p.category||'')+' '+(p.sku||'')).toLowerCase().includes(q)).map(p=>
- `<div class="row tap" onclick="add('${p.id}')"><div>${pIcon(p)}${pn(p)}<small>${kes(p.sell_price)}/${esc(p.unit)} · ${fq(p.stock_qty)} ${esc(p.unit)} left</small></div><button class="s">+ Add</button></div>`).join('')||'<p>No products. Add some in Stock.</p>'}
+// Sell: products as picture tiles; a tile shows how many are already in the cart.
+function plist(){const q=S.q.toLowerCase();return S.products.filter(p=>(p.name+' '+(p.variant||'')+' '+(p.category||'')+' '+(p.sku||'')).toLowerCase().includes(q)).map(p=>{const n=S.cart[p.id],low=p.stock_qty<=p.low_stock_at;
+ return`<div class="row tap pt${n?' in':''}" onclick="add('${p.id}')">${n?`<b class="qn">${fq(n)}</b>`:''}<i class="pe">${pEmo(p)}</i><span class="ptn">${pn(p)}</span><b class="ptp">${kes(p.sell_price)}<small>/${esc(p.unit)}</small></b><small class="${low?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</small></div>`}).join('')||'<p>No products. Add some in Stock.</p>'}
+// After any cart change: redraw the cart and the tiles' counts.
+function cartChanged(){$('#cart').innerHTML=cartView();const pl=$('#pl');if(pl)pl.innerHTML=plist()}
 // Loose goods sold by weight, volume or length get quick amounts and "sell by money".
 const LOOSE={kg:[.25,.5,1,2],L:[.25,.5,1,2],m:[.5,1,2,5],g:[100,250,500,1000],ml:[100,250,500,1000]};
 const rq=n=>Math.round(n*1e4)/1e4, r2=n=>Math.round(n*100)/100;
 const fq=n=>{n=+n;return{0.25:'¼',0.5:'½',0.75:'¾'}[n]||String(rq(n))};
 const total=()=>r2(Object.entries(S.cart).reduce((a,[id,q])=>a+q*price(S.products.find(p=>p.id==id)),0));
 function cartView(){const e=Object.entries(S.cart);if(!e.length)return'';const t=total();
- return`<h3 style="display:flex;justify-content:space-between;align-items:center">Cart <button class="s" onclick="clearCart()">Clear cart</button></h3>${e.map(([id,q])=>{const p=S.products.find(x=>x.id==id),qs=LOOSE[p.unit];return`<div class="row"><div>${pn(p)} × ${fq(q)} ${esc(p.unit)}<small>${kes(r2(q*price(p)))}${q>p.stock_qty?` · <span class="low">only ${fq(p.stock_qty)} in stock</span>`:''}</small>
+ return`<button class="cbar" onclick="$('#cart').scrollIntoView({behavior:'smooth',block:'start'})"><span>🛒 ${e.length} item(s)</span><b>${kes(t)}</b><span class="go">Pay ›</span></button>
+ <h3 style="display:flex;justify-content:space-between;align-items:center">Cart <button class="s" onclick="clearCart()">Clear cart</button></h3>${e.map(([id,q])=>{const p=S.products.find(x=>x.id==id),qs=LOOSE[p.unit];return`<div class="row cl"><div>${pIcon(p)}${pn(p)} × ${fq(q)} ${esc(p.unit)}<small>${kes(r2(q*price(p)))}${q>p.stock_qty?` · <span class="low">only ${fq(p.stock_qty)} in stock</span>`:''}</small>
   ${qs?`<div class="chips">${qs.map(v=>`<button class="s${+q==v?' on':''}" onclick="setQ('${id}',${v})">${fq(v)}</button>`).join('')}<button class="s" onclick="byMoney('${id}')">By KES</button></div>`:''}</div>
   <div class="qb"><button class="s" onclick="dec('${id}')">−</button><button class="s" onclick="add('${id}',true)">+</button><button class="s" onclick="setQty('${id}')">Qty</button>${can('discount')?`<button class="s" onclick="setPrice('${id}')">Price</button>`:''}</div></div>`}).join('')}
- <div class="m">${['cash','mpesa',...(can('credit')?['debt']:[])].map(m=>`<button class="${S.method==m?'on':''}" onclick="S.method='${m}';$('#cart').innerHTML=cartView()">${m=='mpesa'?'M-Pesa':m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
- ${S.method=='debt'?`<select onchange="if(this.value=='__new'){this.value='';customerForm(null,id=>{S.cust=id;render()})}else{S.cust=this.value;$('#cart').innerHTML=cartView()}"><option value="">Choose customer</option><option value="__new">+ New customer</option>${activeCustomers().map(c=>`<option value="${c.customer_id}" ${S.cust==c.customer_id?'selected':''}>${esc(c.name)}${+c.balance>0?' · owes '+kes(c.balance):''}</option>`).join('')}</select>${custLine()}`:''}
+ <div class="m">${['cash','mpesa',...(can('credit')?['debt']:[])].map(m=>`<button class="${S.method==m?'on':''}" onclick="S.method='${m}';cartChanged()">${{cash:'💵',mpesa:'📱',debt:'📒'}[m]} ${m=='mpesa'?'M-Pesa':m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
+ ${S.method=='debt'?`<select onchange="if(this.value=='__new'){this.value='';customerForm(null,id=>{S.cust=id;render()})}else{S.cust=this.value;cartChanged()}"><option value="">Choose customer</option><option value="__new">+ New customer</option>${activeCustomers().map(c=>`<option value="${c.customer_id}" ${S.cust==c.customer_id?'selected':''}>${esc(c.name)}${+c.balance>0?' · owes '+kes(c.balance):''}</option>`).join('')}</select>${custLine()}`:''}
  ${S.method=='cash'?`<div class="g"><input id="given" type="number" inputmode="numeric" placeholder="Customer gave (optional)" value="${S.given||''}" oninput="S.given=this.value;$('#chg').innerHTML=changeText()"><div class="card" id="chg" style="padding:10px 12px">${changeText()}</div></div>`:''}
- <button class="p sellbtn" style="width:100%" onclick="checkout()">Sell · ${kes(t)}</button>`}
+ <button class="p sellbtn" style="width:100%" onclick="checkout()">Sell · ${kes(t)}</button><div class="cspace"></div>`}
 function changeText(){const g=+S.given,t=total();if(!g)return'<small>Change</small>';
  return g<t?`<small class="low">Short by ${kes(r2(t-g))}</small>`:`<small>Change</small><b style="font-size:18px">${kes(r2(g-t))}</b>`}
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;d.setAttribute('data-nt','');document.body.appendChild(d);setTimeout(()=>d.remove(),1100)}
 function add(id,inCart){const p=S.products.find(x=>x.id==id),step=p.unit=='g'||p.unit=='ml'?100:1;
- S.cart[id]=rq((S.cart[id]||0)+step);$('#cart').innerHTML=cartView();
+ S.cart[id]=rq((S.cart[id]||0)+step);cartChanged();
  if(!inCart){toast('✓ '+p.name+' · '+fq(S.cart[id])+' '+p.unit);try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}}}
 function dec(id){const p=S.products.find(x=>x.id==id),step=p.unit=='g'||p.unit=='ml'?100:1;
- S.cart[id]=rq(S.cart[id]-Math.min(step,S.cart[id]>=step?step:S.cart[id]));if(S.cart[id]<=0)delete S.cart[id];$('#cart').innerHTML=cartView()}
-function setQ(id,v){S.cart[id]=v;$('#cart').innerHTML=cartView()}
+ S.cart[id]=rq(S.cart[id]-Math.min(step,S.cart[id]>=step?step:S.cart[id]));if(S.cart[id]<=0)delete S.cart[id];cartChanged()}
+function setQ(id,v){S.cart[id]=v;cartChanged()}
 // "Nipe sugar ya 50": work out the weight from the money.
 function byMoney(id){const p=S.products.find(x=>x.id==id),pr=price(p);if(!(pr>0))return alert('Set a selling price for this product first');
  const a=parseFloat(prompt(`How much money? (KES)\n${p.name}: ${kes(pr)} per ${p.unit}`,''));if(!(a>0))return;
- S.cart[id]=rq(a/pr);$('#cart').innerHTML=cartView()}
-function clearCart(){if(Object.keys(S.cart).length>1&&!confirm('Clear the cart?'))return;S.cart={};S.pr={};S.given='';$('#cart').innerHTML=''}
+ S.cart[id]=rq(a/pr);cartChanged()}
+function clearCart(){if(Object.keys(S.cart).length>1&&!confirm('Clear the cart?'))return;S.cart={};S.pr={};S.given='';cartChanged()}
 async function checkout(){
  const items=Object.entries(S.cart).map(([id,q])=>({p:S.products.find(x=>x.id==id),q}));
  const over=items.filter(({p,q})=>q>p.stock_qty);if(over.length&&!confirm('Not enough stock: '+over.map(({p})=>p.name+' ('+p.stock_qty+' left)').join(', ')+'. Sell anyway?'))return;

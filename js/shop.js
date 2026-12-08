@@ -85,7 +85,7 @@ function wa(c){let p=(c.phone||'').replace(/\D/g,'');if(p.startsWith('0'))p='254
  return`https://wa.me/${p}?text=`+encodeURIComponent(`Hello ${c.name}, a friendly reminder that your balance at ${S.shop.name} is ${kes(c.balance)}.${payLine()?' '+payLine()+'.':''} Thank you!`)}
 
 const UNITS=['pc','kg','g','L','ml','m','pkt','dozen','bag','box','bottle','tray'];
-function setQty(id){const u=S.products.find(p=>p.id==id).unit,q=parseFloat(prompt('Quantity in '+u+' (e.g. 0.5)',S.cart[id]));if(q>0){S.cart[id]=q;$('#cart').innerHTML=cartView()}}
+function setQty(id){const u=S.products.find(p=>p.id==id).unit,q=parseFloat(prompt('Quantity in '+u+' (e.g. 0.5)',S.cart[id]));if(q>0){S.cart[id]=q;cartChanged()}}
 async function editProduct(id){const p=S.products.find(x=>x.id==id);
  const sp=prompt('Selling price per '+p.unit,p.sell_price);if(sp===null)return;
  const bp=prompt('Buying price per '+p.unit,p.buy_price);if(bp===null)return;
@@ -106,7 +106,7 @@ S.pr={};
 const price=p=>S.pr[p.id]??p.sell_price;
 function setPrice(id){const p=S.products.find(x=>x.id==id),v=parseFloat(prompt('Price per '+p.unit+' for this sale (normal: '+p.sell_price+')',price(p)));
  if(!(v>=0))return;if(v<p.buy_price&&!confirm('Below your buying price ('+p.buy_price+'). Sell at a loss?'))return;
- S.pr[p.id]=v;$('#cart').innerHTML=cartView()}
+ S.pr[p.id]=v;cartChanged()}
 
 const soon=d=>new Date(Date.now()+d*864e5).toLocaleDateString('en-CA',{timeZone:'Africa/Nairobi'});
 const meta=p=>(cfg().sku&&p.sku?' · '+esc(p.sku):'')+(cfg().exp&&p.expiry?` · <span class="${p.expiry<=soon(30)?'ex':''}">exp ${p.expiry}</span>`:'');
@@ -143,7 +143,7 @@ function payMix(){const td=today(),x={cash:0,mpesa:0,debt:0};
  const T=x.cash+x.mpesa+x.debt;if(!T)return'';const pc=k=>Math.round(x[k]/T*100);
  return`<h3>Today by payment</h3><div class="mix"><i style="width:${pc('cash')}%;background:var(--accent)"></i><i style="width:${pc('mpesa')}%;background:#8fb996"></i><i style="width:${pc('debt')}%;background:var(--rose)"></i></div><p class="lb">Cash ${kes(x.cash)} · M-Pesa ${kes(x.mpesa)} · Debt ${kes(x.debt)}</p>`}
 const saleWhen=t=>{const d=new Date(t).toLocaleDateString('en-CA',{timeZone:'Africa/Nairobi'});return(d==today()?'':dLabel(d)+' ')+hm(t)};
-function recent(){return S.sales.length?`<h3>Recent sales</h3>${S.sales.slice(0,8).map(s=>`<div class="row"><div>${saleWhen(s.created_at)}<small>${(s.sale_items||[]).length} item(s) · ${({cash:'Cash',mpesa:'M-Pesa',debt:'Debt'})[s.method]||esc(s.method)}${s.voided?' · VOIDED':''}${s.pending?' · <span class="pend">waiting to sync</span>':''}</small></div><div class="act"><b>${s.voided?'<s>'+kes(s.total)+'</s>':kes(s.total)}</b><button class="s" onclick="showReceipt(S.sales.find(x=>x.id=='${s.id}'))">Receipt</button>${s.voided||s.pending||!can('void')?'':` <button class="s" onclick="voidSale('${s.id}')">Void</button>`}</div></div>`).join('')}`:''}
+function recent(){const n=S.allRecent?20:5;return S.sales.length?`<h3>Recent sales</h3>${S.sales.slice(0,n).map(s=>`<div class="row"><div>${saleWhen(s.created_at)}<small>${(s.sale_items||[]).length} item(s) · ${({cash:'💵 Cash',mpesa:'📱 M-Pesa',debt:'📒 Debt'})[s.method]||esc(s.method)}${s.voided?' · VOIDED':''}${s.pending?' · <span class="pend">waiting to sync</span>':''}</small></div><div class="act"><b>${s.voided?'<s>'+kes(s.total)+'</s>':kes(s.total)}</b><button class="s" onclick="showReceipt(S.sales.find(x=>x.id=='${s.id}'))">Receipt</button>${s.voided||s.pending||!can('void')?'':` <button class="s" onclick="voidSale('${s.id}')">Void</button>`}</div></div>`).join('')}${S.sales.length>5?`<p><button class="s" style="width:100%" onclick="S.allRecent=!S.allRecent;render()">${S.allRecent?'Show fewer':'Show all sales'}</button></p>`:''}`:''}
 
 function editProduct(id){
  const p=S.products.find(x=>x.id==id),c=cfg();
