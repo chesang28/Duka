@@ -118,8 +118,8 @@ function askExp(p){if(!cfg().exp)return{};
 
 const U1=['pc','kg','g','L','ml','pkt','dozen','bag','box','bottle','tray'];
 const CFG={
- general:{cat:0,var:0,sku:0,exp:0,varph:'',units:U1},
- other:{cat:0,var:0,sku:0,exp:0,varph:'',units:[...U1,'m','pair','set']},
+ general:{cat:0,var:1,sku:0,exp:0,varph:'Colour / size (optional) e.g. Black',units:U1},
+ other:{cat:0,var:1,sku:0,exp:0,varph:'Colour / size (optional) e.g. Black',units:[...U1,'m','pair','set']},
  hardware:{cat:1,var:1,sku:1,exp:0,varph:'Size / spec e.g. 1/2 inch',units:['pc','m','kg','bag','L','roll','length','sheet','box','pkt']},
  boutique:{cat:1,var:1,sku:1,exp:0,varph:'Size / colour e.g. M, Black',units:['pc','pair','set','m']},
  pharmacy:{cat:1,var:1,sku:1,exp:1,varph:'Strength e.g. 500mg',units:['pc','pkt','strip','box','bottle','ml','g']},

@@ -140,6 +140,7 @@ function qaRowHTML(i){const r=S.qaRows[i],U=unitsFor(),num=(f,ph)=>`<input type=
  return`<div class="qr"><input placeholder="${i==0?'e.g. Sugar':'Name'}" maxlength="120" value="${esc(r.n)}" oninput="qaRowSet(${i},'n',this.value)">${num('b','Buy')}${num('s','Sell')}${num('q','Qty')}${num('a','Alert')}
  <select onchange="qaRowSet(${i},'u',this.value)">${[...new Set([...(r.u&&!U.includes(r.u)?[r.u]:[]),...U])].map(u=>`<option ${(r.u||U[0])==u?'selected':''}>${esc(u)}</option>`).join('')}</select></div>`}
 function qaType(){qaRows();return`${qaAlertBox()}<p class="lb">One product per row. Only the <b>name</b> and <b>selling price</b> are needed; buying price and quantity give you profit and stock alerts. <b>Alert</b> is optional: leave it empty to use the level above. A new row appears as you type.</p>
+ <p class="lb qcol">🎨 <b>Colours or sizes?</b> Put them in brackets after the name: <b>Suit (Black, Grey, Navy)</b>. Each one becomes its own product with its own stock; Qty is for each one.</p>
  <div class="qr qh"><span>Name</span><span>Buy</span><span>Sell</span><span>Qty</span><span>Alert</span><span>Unit</span></div>
  <div id="qarows">${S.qaRows.map((_,i)=>qaRowHTML(i)).join('')}</div>
  <p><button class="s" onclick="for(let k=0;k<5;k++)S.qaRows.push({n:'',b:'',s:'',q:'',a:'',u:''});$('#qa').innerHTML=qaType()">+ 5 more rows</button> <button class="s" onclick="if(confirm('Clear all rows?')){S.qaRows=null;lsSet(QR(),'');$('#qa').innerHTML=qaType()}">Clear rows</button></p>
@@ -151,18 +152,18 @@ function qaType(){qaRows();return`${qaAlertBox()}<p class="lb">One product per r
 // Turn pasted lines into rows; lines without a selling price are reported.
 function qaPasteRows(){const t=$('#qat');if(!t||!t.value.trim())return[];const bad=[];
  const rows=qaRows().filter(r=>r.n||r.b||r.s||r.q||r.a);
- t.value.split(/\r?\n/).forEach((l,i)=>{if(!l.trim())return;const r=parseLine(l);if(!r||r.sell==null)return bad.push(i+1);
-  rows.push({n:r.name,b:r.buy??'',s:r.sell,q:r.qty??'',a:'',u:r.unit||''})});
+ t.value.split(/\r?\n/).forEach((l,i)=>{if(!l.trim())return;const br=(l.match(/\([^)]*\)/)||[''])[0],r=parseLine(l.replace(br,' '));if(!r||r.sell==null)return bad.push(i+1);
+  rows.push({n:r.name+(br?' '+br:''),b:r.buy??'',s:r.sell,q:r.qty??'',a:'',u:r.unit||''})});
  S.qaRows=rows;lsSet(QR(),rows);$('#qa').innerHTML=qaType();
  if(bad.length)$('#qap').innerHTML=`<p class="low">Line(s) ${bad.join(', ')} need a selling price and were skipped.</p>`;return bad}
 function qaCheck(){const bad=$('#qat')&&$('#qat').value.trim()?qaPasteRows():[],units=unitsFor(),items=[],miss=[];
- qaRows().forEach((r,i)=>{const n=String(r.n||'').trim();if(!n&&!r.s)return;if(!n||!(+r.s>0))return miss.push(i+1);
-  const u=r.u||units[0],match=S.products.find(p=>p.name.toLowerCase()==n.toLowerCase()&&!p.variant);
-  items.push({name:n.slice(0,120),variant:null,category:null,sku:null,unit:u,buy:+r.b>0?+r.b:null,sell:+r.s,qty:r.q!==''&&+r.q>=0?+r.q:null,reorder:r.a!==''&&r.a!=null&&+r.a>=0?+r.a:qaAlert(),expiry:null,match})});
+ qaRows().forEach((r,i)=>{const nv=nameVars(r.n),n=nv.name;if(!n&&!r.s)return;if(!n||!(+r.s>0))return miss.push(i+1);
+  const u=r.u||units[0];(nv.vars.length?nv.vars:[null]).forEach(vr=>{const match=S.products.find(p=>p.name.toLowerCase()==n.toLowerCase()&&String(p.variant||'').toLowerCase()==String(vr||'').toLowerCase());
+  items.push({name:n.slice(0,120),variant:vr,category:null,sku:null,unit:u,buy:+r.b>0?+r.b:null,sell:+r.s,qty:r.q!==''&&+r.q>=0?+r.q:null,reorder:r.a!==''&&r.a!=null&&+r.a>=0?+r.a:qaAlert(),expiry:null,match})})});
  if(!items.length)return $('#qap').innerHTML='<p class="low">Type at least one product with a name and a selling price.</p>';
  S.imp=items;
  $('#qap').innerHTML=`${bad.length?`<p class="low">Pasted line(s) ${bad.join(', ')} need a selling price and were skipped.</p>`:''}${miss.length?`<p class="low">Row(s) ${miss.join(', ')} need a name and a selling price and were skipped.</p>`:''}
-  ${items.map(i=>`<div class="row"><div>${esc(i.name)}<small>${i.match?'update · ':''}buy ${i.buy!=null?kes(i.buy):'-'} · sell ${kes(i.sell)} · qty ${i.qty!=null?i.qty+' '+esc(i.unit):'-'} · 🔔 at ${i.reorder}</small></div></div>`).join('')}
+  ${items.map(i=>`<div class="row"><div>${esc(i.name)}${i.variant?` · ${cdot(i.variant)}${esc(i.variant)}`:''}<small>${i.match?'update · ':''}buy ${i.buy!=null?kes(i.buy):'-'} · sell ${kes(i.sell)} · qty ${i.qty!=null?i.qty+' '+esc(i.unit):'-'} · 🔔 at ${i.reorder}</small></div></div>`).join('')}
   <p class="lb">Check the numbers. If something is wrong, fix the row above and tap Check again.</p>
   <button class="p" style="width:100%" onclick="if(!planFull(S.imp.filter(i=>!i.match).length)){S.qaRows=null;lsSet(QR(),'');runImport(this)}">Save ${items.length} product(s)</button>`}
 function planFull(n){if(S.shop.plan=='basic'&&S.products.length+n>300){alert(`Your Basic plan allows 300 products. This would bring you to ${S.products.length+n}. Upgrade to Standard for unlimited products.`);return true}return false}

@@ -31,7 +31,7 @@ const VIEWS={
 // Tap anywhere on a product to add it.
 // Sell: products as picture tiles; a tile shows how many are already in the cart.
 function plist(){const q=S.q.toLowerCase();return S.products.filter(p=>(p.name+' '+(p.variant||'')+' '+(p.category||'')+' '+(p.sku||'')).toLowerCase().includes(q)).map(p=>{const n=S.cart[p.id],low=p.stock_qty<=p.low_stock_at;
- return`<div class="row tap pt${n?' in':''}" onclick="add('${p.id}')">${n?`<b class="qn">${fq(n)}</b>`:''}<i class="pe">${pEmo(p)}</i><span class="ptn">${pn(p)}</span><b class="ptp">${kes(p.sell_price)}<small>/${esc(p.unit)}</small></b><small class="${low?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</small></div>`}).join('')||'<p>No products. Add some in Stock.</p>'}
+ return`<div class="row tap pt${n?' in':''}" onclick="add('${p.id}')">${n?`<b class="qn">${fq(n)}</b>`:''}<i class="pe">${pEmo(p)}</i><span class="ptn">${esc(p.name)}${p.variant?`<span class="pvr">${cdot(p.variant)}${esc(p.variant)}</span>`:cdot(p.name)}</span><b class="ptp">${kes(p.sell_price)}<small>/${esc(p.unit)}</small></b><small class="${low?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</small></div>`}).join('')||'<p>No products. Add some in Stock.</p>'}
 // After any cart change: redraw the cart and the tiles' counts.
 function cartChanged(){$('#cart').innerHTML=cartView();const pl=$('#pl');if(pl)pl.innerHTML=plist()}
 // Loose goods sold by weight, volume or length get quick amounts and "sell by money".
@@ -109,14 +109,17 @@ async function sendSms(id,btn){if(S.shop.plan!='premium'){alert('SMS reminders a
 
 // One product at a time, in its own sheet so the stock list stays at the top of the screen.
 function productForm(){closeEdit();document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>Add one product</h3>
- <input id="pn" placeholder="Name" maxlength="120">${cfg().sku?`<div class="ib"><input id="sk" maxlength="64" placeholder="SKU / barcode (optional)"><button class="s" onclick="scanInto('sk')">📷</button></div>`:''}${cfg().cat||cfg().var?`<div class="g">${cfg().cat?'<input id="pc" maxlength="60" placeholder="Category (optional)">':''}${cfg().var?`<input id="pv" placeholder="${cfg().varph}">`:''}</div>`:''}
+ <input id="pn" placeholder="Name" maxlength="120">${cfg().sku?`<div class="ib"><input id="sk" maxlength="64" placeholder="SKU / barcode (optional)"><button class="s" onclick="scanInto('sk')">📷</button></div>`:''}${cfg().cat||cfg().var?`<div class="${cfg().cat&&cfg().var?'g':''}">${cfg().cat?'<input id="pc" maxlength="60" placeholder="Category (optional)">':''}${cfg().var?`<input id="pv" placeholder="${cfg().varph}">`:''}</div>${cfg().var?'<p class="lb">Several colours or sizes? Separate them with commas, e.g. <b>Black, Grey, Navy</b>. Each one gets its own stock.</p>':''}`:''}
  <div class="g"><input id="pb" type="number" step="any" inputmode="decimal" placeholder="Buy price"><input id="ps" type="number" step="any" inputmode="decimal" placeholder="Sell price"></div>
  <div class="g"><input id="pq" type="number" step="any" inputmode="decimal" placeholder="Quantity in stock"><select id="pu">${unitsFor().map(u=>`<option>${u}</option>`).join('')}</select></div>
  <label class="lb">Warn me when stock reaches</label><input id="pr" type="number" step="any" value="5">${cfg().exp?'<label class="lb">Expiry date (earliest on the shelf)</label><input id="px" type="date">':''}
  <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="addProduct()">Save product</button></div></div></div>`);setTimeout(()=>$('#pn')&&$('#pn').focus(),50)}
 async function addProduct(){const v=i=>{const e=$('#'+i);return e?e.value.trim():''};if(!v('pn'))return alert('Enter a name');
- const {error}=await sb.from('products').insert({shop_id:S.shop.id,name:v('pn'),buy_price:+v('pb')||0,sell_price:+v('ps')||0,stock_qty:+v('pq')||0,unit:v('pu'),category:v('pc')||null,variant:v('pv')||null,sku:v('sk')||null,expiry:v('px')||null,low_stock_at:v('pr')===''?5:(+v('pr')||0)});
- if(error)return alert(/products_shop_sku/.test(error.message)?'That barcode is already used by another product':error.message);const nm=v('pn');closeEdit();await load();saveCache();render();toast('✓ '+nm+' added')}
+ const vs=splitVars(v('pv')),many=vs.length>1;if(many&&v('sk'))return alert('A barcode belongs to one colour or size. Add the barcode later with Edit on each one.');
+ if(planFull(Math.max(1,vs.length)))return;
+ const base={shop_id:S.shop.id,name:v('pn'),buy_price:+v('pb')||0,sell_price:+v('ps')||0,stock_qty:+v('pq')||0,unit:v('pu'),category:v('pc')||null,sku:v('sk')||null,expiry:v('px')||null,low_stock_at:v('pr')===''?5:(+v('pr')||0)};
+ const {error}=await sb.from('products').insert((vs.length?vs:[null]).map(x=>({...base,variant:x})));
+ if(error)return alert(/products_shop_sku/.test(error.message)?'That barcode is already used by another product':error.message);const nm=v('pn');closeEdit();await load();saveCache();render();toast(many?`✓ ${nm}: ${vs.length} colours/sizes added`:'✓ '+nm+' added')}
 
 // ---------- Stock list: search, sort, category ----------
 const cats=()=>[...new Set(S.products.map(p=>p.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b));

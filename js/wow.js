@@ -10,8 +10,18 @@ const PEMO = [[/oil|mafuta/, '🫗'], [/sugar|sukari/, '🍬'], [/flour|unga|mai
   [/banana|ndizi/, '🍌'], [/tomato|nyanya/, '🍅'], [/onion|kitunguu/, '🧅'], [/potato|viazi/, '🥔'], [/bean|maharag|lentil|ndengu|pojo/, '🫘'],
   [/cabbage|sukuma|spinach|kale|mboga/, '🥬'], [/apple|orange|mango|fruit|tunda/, '🍎'], [/medicine|tablet|panadol|dawa|syrup/, '💊'],
   [/diaper|pamper|sanitary|always/, '🧷'], [/tissue|toilet/, '🧻'], [/paraffin|gas|fuel|petrol|diesel/, '⛽'], [/cement|nail|paint|hardware|msumari/, '🔨'],
-  [/shoe|shirt|dress|cloth|nguo/, '👕'], [/book|pen|pencil|exercise|kalamu/, '✏️'], [/noodle|spaghetti|pasta|macaroni/, '🍝'], [/lotion|vaseline|cream|jelly/, '🧴']];
+  [/suit|blazer|tuxedo/, '🤵'], [/dress|gown|rinda/, '👗'], [/sock|soksi/, '🧦'], [/trouser|jean|pant|suruali/, '👖'], [/shoe|sneaker|boot|sandal|viatu|kiatu/, '👟'], [/skirt|sketi/, '👗'], [/hat|cap|kofia/, '🧢'], [/handbag|purse|mkoba/, '👜'], [/scarf|leso|kanga|kitenge/, '🧣'], [/shirt|blouse|t-shirt|tee|top|sweater|jacket|cloth|nguo|shati/, '👕'], [/book|pen|pencil|exercise|kalamu/, '✏️'], [/noodle|spaghetti|pasta|macaroni/, '🍝'], [/lotion|vaseline|cream|jelly/, '🧴']];
 const pEmo = (p) => { const n = String((p && p.name) || '').toLowerCase(); const f = PEMO.find(([r]) => r.test(n)); return f ? f[1] : '📦'; };
+// Colours: a small dot when a colour word is in the name or the colour/size.
+const COLS = { black: '#111', nyeusi: '#111', white: '#fff', nyeupe: '#fff', grey: '#8a8a8a', gray: '#8a8a8a', kijivu: '#8a8a8a', red: '#d32f2f', nyekundu: '#d32f2f',
+  maroon: '#7b1e2b', blue: '#2563eb', bluu: '#2563eb', navy: '#1e2a5a', green: '#16a34a', kijani: '#16a34a', yellow: '#eab308', njano: '#eab308', orange: '#f97316',
+  pink: '#ec4899', pinki: '#ec4899', purple: '#8b5cf6', zambarau: '#8b5cf6', brown: '#8b5a2b', kahawia: '#8b5a2b', beige: '#e8dcc0', cream: '#f3ead3', khaki: '#b9a66b',
+  gold: '#d4a017', silver: '#c0c0c0' };
+const cdot = (t) => { const w = String(t || '').toLowerCase().match(/[a-z]+/g) || [], c = w.map((x) => COLS[x]).find(Boolean); return c ? `<i class="cdot" style="background:${c}"></i>` : ''; };
+// "Black, Grey / Navy" → ["Black","Grey","Navy"] (no repeats)
+const splitVars = (t) => { const seen = new Set(); return String(t || '').split(/[,/;]+/).map((x) => x.trim().slice(0, 60)).filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())); };
+// "Suit (Black, Grey)" → {name:"Suit", vars:["Black","Grey"]}
+const nameVars = (t) => { const m = String(t || '').match(/^(.*?)\s*\(([^)]*)\)\s*$/); return m && m[1].trim() ? { name: m[1].trim(), vars: splitVars(m[2]) } : { name: String(t || '').trim(), vars: [] }; };
 const pIcon = (p) => `<i class="pe">${pEmo(p)}</i>`;
 
 // ---------- Daily goal (kept on this phone, per shop) ----------
