@@ -93,10 +93,14 @@ function quickAdd(tab){closeEdit();S.qaTab=tab||S.qaTab||'pick';S.qa=S.qa||{};
  document.body.insertAdjacentHTML('beforeend',`<div class="modal"><div class="sheet" style="max-height:96vh"><h3>Quick add products</h3>
  <div class="m"><button class="${S.qaTab=='pick'?'on':''}" onclick="quickAdd('pick')">Pick common items</button><button class="${S.qaTab=='type'?'on':''}" onclick="quickAdd('type')">Type a list</button></div>
  <div id="qa">${S.qaTab=='pick'?qaPick():qaType()}</div><p><button onclick="closeEdit()" style="width:100%">Close</button></p></div></div>`)}
+// Low-stock alert level used for every product added here (a row in "Type a list" can set its own).
+const qaAlertKey=()=>'duka:qaalert:'+S.shop.id;
+const qaAlert=()=>{const v=lsGet(qaAlertKey());return v===null||v===''||!(+v>=0)?5:+v};
+const qaAlertBox=()=>`<label class="qalb"><span>🔔 Warn me when stock falls to</span><input id="qaal" type="number" step="any" min="0" inputmode="decimal" value="${qaAlert()}" oninput="lsSet(qaAlertKey(),this.value)"></label>`;
 // 1) Pick common items
 function qaPick(){const have=new Set(S.products.map(p=>(p.name+'|'+(p.variant||'')).toLowerCase()));
  const L=catalog().filter(([n,v])=>!have.has((n+'|'+v).toLowerCase()));
- return`<p class="lb">Type the <b>selling price</b> for each item you sell. Buying price and quantity are optional but give you profit and stock alerts. Items without a selling price are skipped.</p>
+ return`${qaAlertBox()}<p class="lb">Type the <b>selling price</b> for each item you sell. Buying price and quantity are optional but give you profit and stock alerts. Items without a selling price are skipped.</p>
  <input placeholder="Search" oninput="const q=this.value.toLowerCase();document.querySelectorAll('#qal .row').forEach(r=>r.style.display=r.dataset.n.includes(q)?'':'none')">
  <div id="qal">${L.map(([n,v,u],i)=>{const k=n+'|'+v,x=S.qa[k]||{};return`<div class="row" data-n="${esc((n+' '+v).toLowerCase())}"><div style="flex:1">${esc(n)}${v?' · '+esc(v):''}<small>per ${esc(u)}</small></div>
   <div class="qa3"><input type="number" step="any" inputmode="decimal" placeholder="Buy" value="${x.b??''}" oninput="qaSet('${esc(k)}','b',this.value)"><input type="number" step="any" inputmode="decimal" placeholder="Sell" value="${x.s??''}" oninput="qaSet('${esc(k)}','s',this.value)"><input type="number" step="any" inputmode="decimal" placeholder="Qty" value="${x.q??''}" oninput="qaSet('${esc(k)}','q',this.value)"></div></div>`}).join('')||'<p>You already have all the common items. Use "Type a list" for others.</p>'}</div>
@@ -106,7 +110,7 @@ function qaSet(k,f,v){S.qa[k]=S.qa[k]||{};S.qa[k][f]=v;const b=$('#qasave');if(b
 const qaLabel=()=>{const n=Object.values(S.qa||{}).filter(x=>+x.s>0).length;return n?`Save ${n} product(s)`:'Save products'}
 function qaPickSave(btn){const items=[];
  for(const[n,v,u,c]of catalog()){const x=S.qa[n+'|'+v];if(!x||!(+x.s>0))continue;
-  items.push({name:n,variant:v||null,category:c,sku:null,unit:unitsFor().includes(u)?u:unitsFor()[0],buy:+x.b>0?+x.b:null,sell:+x.s,qty:+x.q>0?+x.q:null,reorder:null,expiry:null,match:null})}
+  items.push({name:n,variant:v||null,category:c,sku:null,unit:unitsFor().includes(u)?u:unitsFor()[0],buy:+x.b>0?+x.b:null,sell:+x.s,qty:+x.q>0?+x.q:null,reorder:qaAlert(),expiry:null,match:null})}
  if(!items.length)return alert('Type a selling price for at least one item');
  if(planFull(items.length))return;S.imp=items;S.qa={};runImport(btn)}
 // 2) Type or paste a list, one product per line, e.g. "Sugar 150 180 50kg"
@@ -129,16 +133,16 @@ function parseLine(line){let t=line.replace(/\b(ksh|kshs|kes|sh|shs|bob)\.?\b/gi
  return{name:name.slice(0,120),buy,sell,qty,unit}}
 // Rows: one product per row (name, buying price, selling price, quantity, unit). Kept on the phone until saved.
 const QR=()=>'duka:qarows:'+(S.shop&&S.shop.id);
-const qaRows=()=>{if(!S.qaRows){S.qaRows=lsGet(QR(),true)||[];}while(S.qaRows.length<5||S.qaRows[S.qaRows.length-1].n)S.qaRows.push({n:'',b:'',s:'',q:'',u:''});return S.qaRows};
-function qaRowSet(i,f,v){qaRows()[i][f]=v;lsSet(QR(),S.qaRows.filter(r=>r.n||r.b||r.s||r.q));
- if(f=='n'&&v&&i==S.qaRows.length-1){S.qaRows.push({n:'',b:'',s:'',q:'',u:''});$('#qarows').insertAdjacentHTML('beforeend',qaRowHTML(S.qaRows.length-1))}}
+const qaRows=()=>{if(!S.qaRows){S.qaRows=lsGet(QR(),true)||[];}while(S.qaRows.length<5||S.qaRows[S.qaRows.length-1].n)S.qaRows.push({n:'',b:'',s:'',q:'',a:'',u:''});return S.qaRows};
+function qaRowSet(i,f,v){qaRows()[i][f]=v;lsSet(QR(),S.qaRows.filter(r=>r.n||r.b||r.s||r.q||r.a));
+ if(f=='n'&&v&&i==S.qaRows.length-1){S.qaRows.push({n:'',b:'',s:'',q:'',a:'',u:''});$('#qarows').insertAdjacentHTML('beforeend',qaRowHTML(S.qaRows.length-1))}}
 function qaRowHTML(i){const r=S.qaRows[i],U=unitsFor(),num=(f,ph)=>`<input type="number" step="any" inputmode="decimal" placeholder="${ph}" value="${esc(r[f])}" oninput="qaRowSet(${i},'${f}',this.value)">`;
- return`<div class="qr"><input placeholder="${i==0?'e.g. Sugar':'Name'}" maxlength="120" value="${esc(r.n)}" oninput="qaRowSet(${i},'n',this.value)">${num('b','Buy')}${num('s','Sell')}${num('q','Qty')}
+ return`<div class="qr"><input placeholder="${i==0?'e.g. Sugar':'Name'}" maxlength="120" value="${esc(r.n)}" oninput="qaRowSet(${i},'n',this.value)">${num('b','Buy')}${num('s','Sell')}${num('q','Qty')}${num('a','Alert')}
  <select onchange="qaRowSet(${i},'u',this.value)">${[...new Set([...(r.u&&!U.includes(r.u)?[r.u]:[]),...U])].map(u=>`<option ${(r.u||U[0])==u?'selected':''}>${esc(u)}</option>`).join('')}</select></div>`}
-function qaType(){qaRows();return`<p class="lb">One product per row. Only the <b>name</b> and <b>selling price</b> are needed; buying price and quantity give you profit and stock alerts. A new row appears as you type.</p>
- <div class="qr qh"><span>Name</span><span>Buy</span><span>Sell</span><span>Qty</span><span>Unit</span></div>
+function qaType(){qaRows();return`${qaAlertBox()}<p class="lb">One product per row. Only the <b>name</b> and <b>selling price</b> are needed; buying price and quantity give you profit and stock alerts. <b>Alert</b> is optional: leave it empty to use the level above. A new row appears as you type.</p>
+ <div class="qr qh"><span>Name</span><span>Buy</span><span>Sell</span><span>Qty</span><span>Alert</span><span>Unit</span></div>
  <div id="qarows">${S.qaRows.map((_,i)=>qaRowHTML(i)).join('')}</div>
- <p><button class="s" onclick="for(let k=0;k<5;k++)S.qaRows.push({n:'',b:'',s:'',q:'',u:''});$('#qa').innerHTML=qaType()">+ 5 more rows</button> <button class="s" onclick="if(confirm('Clear all rows?')){S.qaRows=null;lsSet(QR(),'');$('#qa').innerHTML=qaType()}">Clear rows</button></p>
+ <p><button class="s" onclick="for(let k=0;k<5;k++)S.qaRows.push({n:'',b:'',s:'',q:'',a:'',u:''});$('#qa').innerHTML=qaType()">+ 5 more rows</button> <button class="s" onclick="if(confirm('Clear all rows?')){S.qaRows=null;lsSet(QR(),'');$('#qa').innerHTML=qaType()}">Clear rows</button></p>
  <details class="card" id="qapaste"><summary>📋 Paste a list from WhatsApp or SMS instead</summary>
   <p class="lb">One product per line, e.g. <b>Sugar 150 180 50kg</b> (buy, sell, quantity) · <b>Bread 60 20</b> (sell, quantity) · <b>Matches 5</b> (sell).</p>
   <textarea id="qat" rows="5" style="width:100%;padding:12px;margin:8px 0;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--bg);color:var(--tx)" placeholder="Sugar 150 180 50kg"></textarea>
@@ -146,19 +150,19 @@ function qaType(){qaRows();return`<p class="lb">One product per row. Only the <b
  <button class="p" style="width:100%;margin-top:10px" onclick="qaCheck()">Check my list</button><div id="qap"></div>`}
 // Turn pasted lines into rows; lines without a selling price are reported.
 function qaPasteRows(){const t=$('#qat');if(!t||!t.value.trim())return[];const bad=[];
- const rows=qaRows().filter(r=>r.n||r.b||r.s||r.q);
+ const rows=qaRows().filter(r=>r.n||r.b||r.s||r.q||r.a);
  t.value.split(/\r?\n/).forEach((l,i)=>{if(!l.trim())return;const r=parseLine(l);if(!r||r.sell==null)return bad.push(i+1);
-  rows.push({n:r.name,b:r.buy??'',s:r.sell,q:r.qty??'',u:r.unit||''})});
+  rows.push({n:r.name,b:r.buy??'',s:r.sell,q:r.qty??'',a:'',u:r.unit||''})});
  S.qaRows=rows;lsSet(QR(),rows);$('#qa').innerHTML=qaType();
  if(bad.length)$('#qap').innerHTML=`<p class="low">Line(s) ${bad.join(', ')} need a selling price and were skipped.</p>`;return bad}
 function qaCheck(){const bad=$('#qat')&&$('#qat').value.trim()?qaPasteRows():[],units=unitsFor(),items=[],miss=[];
  qaRows().forEach((r,i)=>{const n=String(r.n||'').trim();if(!n&&!r.s)return;if(!n||!(+r.s>0))return miss.push(i+1);
   const u=r.u||units[0],match=S.products.find(p=>p.name.toLowerCase()==n.toLowerCase()&&!p.variant);
-  items.push({name:n.slice(0,120),variant:null,category:null,sku:null,unit:u,buy:+r.b>0?+r.b:null,sell:+r.s,qty:r.q!==''&&+r.q>=0?+r.q:null,reorder:null,expiry:null,match})});
+  items.push({name:n.slice(0,120),variant:null,category:null,sku:null,unit:u,buy:+r.b>0?+r.b:null,sell:+r.s,qty:r.q!==''&&+r.q>=0?+r.q:null,reorder:r.a!==''&&r.a!=null&&+r.a>=0?+r.a:qaAlert(),expiry:null,match})});
  if(!items.length)return $('#qap').innerHTML='<p class="low">Type at least one product with a name and a selling price.</p>';
  S.imp=items;
  $('#qap').innerHTML=`${bad.length?`<p class="low">Pasted line(s) ${bad.join(', ')} need a selling price and were skipped.</p>`:''}${miss.length?`<p class="low">Row(s) ${miss.join(', ')} need a name and a selling price and were skipped.</p>`:''}
-  ${items.map(i=>`<div class="row"><div>${esc(i.name)}<small>${i.match?'update · ':''}buy ${i.buy!=null?kes(i.buy):'-'} · sell ${kes(i.sell)} · qty ${i.qty!=null?i.qty+' '+esc(i.unit):'-'}</small></div></div>`).join('')}
+  ${items.map(i=>`<div class="row"><div>${esc(i.name)}<small>${i.match?'update · ':''}buy ${i.buy!=null?kes(i.buy):'-'} · sell ${kes(i.sell)} · qty ${i.qty!=null?i.qty+' '+esc(i.unit):'-'} · 🔔 at ${i.reorder}</small></div></div>`).join('')}
   <p class="lb">Check the numbers. If something is wrong, fix the row above and tap Check again.</p>
   <button class="p" style="width:100%" onclick="if(!planFull(S.imp.filter(i=>!i.match).length)){S.qaRows=null;lsSet(QR(),'');runImport(this)}">Save ${items.length} product(s)</button>`}
 function planFull(n){if(S.shop.plan=='basic'&&S.products.length+n>300){alert(`Your Basic plan allows 300 products. This would bring you to ${S.products.length+n}. Upgrade to Standard for unlimited products.`);return true}return false}
@@ -169,11 +173,12 @@ function newFromBarcode(code){closeEdit();document.body.insertAdjacentHTML('befo
  <h3>New product</h3><p class="lb">Barcode ${esc(code)} is not in your shop yet.</p>
  <input id="nbn" placeholder="Name"><div class="g"><input id="nbb" type="number" step="any" inputmode="decimal" placeholder="Buy price"><input id="nbs" type="number" step="any" inputmode="decimal" placeholder="Sell price"></div>
  <div class="g"><input id="nbq" type="number" step="any" inputmode="decimal" placeholder="Quantity in stock"><select id="nbu">${unitsFor().map(u=>`<option>${u}</option>`).join('')}</select></div>
+ <label class="lb">🔔 Warn me when stock falls to</label><input id="nbl" type="number" step="any" min="0" inputmode="decimal" value="5">
  <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="saveFromBarcode('${esc(code)}',this,false)">Save</button><button class="p" onclick="saveFromBarcode('${esc(code)}',this,true)">Save & scan next</button></div></div></div>`);
  setTimeout(()=>$('#nbn')&&$('#nbn').focus(),50)}
 async function saveFromBarcode(code,btn,next){const n=$('#nbn').value.trim();if(!n)return alert('Enter a name');if(!(+$('#nbs').value>0))return alert('Enter the selling price');
  if(planFull(1))return;btn.disabled=true;
- const {error}=await sb.from('products').insert({shop_id:S.shop.id,name:n.slice(0,120),sku:code,buy_price:+$('#nbb').value||0,sell_price:+$('#nbs').value,stock_qty:+$('#nbq').value||0,unit:$('#nbu').value,low_stock_at:5});
+ const {error}=await sb.from('products').insert({shop_id:S.shop.id,name:n.slice(0,120),sku:code,buy_price:+$('#nbb').value||0,sell_price:+$('#nbs').value,stock_qty:+$('#nbq').value||0,unit:$('#nbu').value,low_stock_at:$('#nbl').value===''?5:Math.max(0,+$('#nbl').value||0)});
  if(error){btn.disabled=false;return alert(/products_shop_sku/.test(error.message)?'That barcode is already used by another product':error.message)}
  closeEdit();await load();saveCache();render();toast('✓ '+n+' added');if(next)scanInto(null,stockScanned)}
 
