@@ -24,16 +24,16 @@ const R=[];const check=(n,ok,x='')=>R.push(`${ok?'PASS':'FAIL'}  ${n}${x?'  ('+x
    case'admin_set_setting':if(a.p_key=='announcement')db.settings.announcement={...a.p_value,id:123};else db.settings[a.p_key]=a.p_value;return{data:null,error:null}}return{data:[],error:null}};
   S.uid='admin';S.admin=true;S.shop=null;return loadAdmin()});
  let m=await page.locator('main').innerText();
- const chips=await page.locator('.per').nth(1).innerText();check('filters with counts (expired shop not counted as not-selling)',/Ending in 7 days \(1\)/.test(chips)&&/Expired \(1\)/.test(chips)&&/Not selling 7\+ days \(1\)/.test(chips)&&/Delete requests \(1\)/.test(chips),chips.replace(/\n/g,' '));
- await page.click('button:has-text("Ending in 7 days")');m=await page.locator('#al').innerText();check('expiring filter',/Mama Mboga/.test(m)&&/Ends in 3 day/.test(m)&&!/Kiprop/.test(m));
+ const chips=await page.locator('.per').nth(1).innerText();check('filters with counts (expired shop not counted as not-selling)',/Ending in 7 days\s*1\b/.test(chips)&&/Expired\s*1\b/.test(chips)&&/Not selling 7\+ days\s*1\b/.test(chips)&&/Delete requests\s*1\b/.test(chips),chips.replace(/\n/g,' '));
+ await page.click('.afil button:has-text("Ending in 7 days")');m=await page.locator('#al').innerText();check('expiring filter',/Mama Mboga/.test(m)&&/Ends in 3 day/.test(m)&&!/Kiprop/.test(m));
  const wa=await page.locator('#al a').first().getAttribute('href');check('WhatsApp renewal message',/ends on/.test(decodeURIComponent(wa))&&/0701 252 785|0701%20252%20785|701/.test(decodeURIComponent(wa)),decodeURIComponent(wa).split('text=')[1].slice(0,80));
- await page.click('button:has-text("Expired")');const wa2=decodeURIComponent(await page.locator('#al a').first().getAttribute('href'));check('expired message',/ended on/.test(wa2)&&/records are safe/.test(wa2));
- await page.click('button:has-text("Not selling")');check('inactive filter',/Baraka/.test(await page.locator('#al').innerText()));
+ await page.click('.afil button:has-text("Expired")');const wa2=decodeURIComponent(await page.locator('#al a').first().getAttribute('href'));check('expired message',/ended on/.test(wa2)&&/records are safe/.test(wa2));
+ await page.click('.afil button:has-text("Not selling")');check('inactive filter',/Baraka/.test(await page.locator('#al').innerText()));
  await page.screenshot({path:OUT+'admin-1-shops.png'});
- answers=['7','Sorry for downtime'];await page.click('button:has-text("All (")');await page.locator('#al .row',{hasText:'Mama Mboga'}).locator('button:has-text("Days")').click();await page.waitForTimeout(300);
+ answers=['7','Sorry for downtime'];await page.click('.afil button:has-text("All")');await page.locator('#al .ashop',{hasText:'Mama Mboga'}).locator('button:has-text("Days")').click();await page.waitForTimeout(300);
  check('gift days call',await page.evaluate(()=>__db.calls.some(c=>c[0]=='admin_gift_days'&&c[1].p_days==7&&c[1].p_reason=='Sorry for downtime')));
  // Payments
- await page.click('.per button:has-text("Payments")');await page.waitForTimeout(200);check('payments list',/SKL1/.test(await page.locator('main').innerText()));
+ await page.click('.per button:has-text("Money")');await page.waitForTimeout(200);check('payments list',/SKL1/.test(await page.locator('main').innerText()));
  answers=['Wrong amount'];await page.click('button:has-text("Reverse")');await page.waitForTimeout(300);
  check('reversed shown',/REVERSED[\s\S]*Wrong amount/.test(await page.locator('main').innerText()));
  // Agents

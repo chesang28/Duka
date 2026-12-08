@@ -13,28 +13,38 @@ function shopStatus(s){const td=today(),d=daysTo(s.paid_until),last=s.last_sale?
  return{expired:!s.parent_id&&s.paid_until&&s.paid_until<td,expiring:!s.parent_id&&d!==null&&d>=0&&d<=7,trial:!s.parent_id&&s.plan=='trial'&&!(s.paid_until&&s.paid_until<td),
   inactive:!(s.paid_until&&s.paid_until<td)&&(last?daysTo(last)<-7:age>7),del:!!s.deletion_requested_at,days:d,last}}
 VIEWS.admin=()=>{const td=today(),main=S.adm.filter(s=>!s.parent_id),live=main.filter(s=>!s.paid_until||s.paid_until>=td);
- const n=k=>live.filter(s=>s.plan==k).length,mrr=['basic','standard','premium'].reduce((a,k)=>a+n(k)*PLANS[k].m,0);
- const mo=td.slice(0,7),thisMonth=(S.rev.find(r=>r.month==mo)||{}).amount||0,T=S.adt||'shops';
- return`<h3>Admin</h3><div class="g"><div class="card">Paying shops<b>${n('basic')+n('standard')+n('premium')}</b><small>${n('basic')} Basic · ${n('standard')} Standard · ${n('premium')} Premium</small></div>
- <div class="card">On trial<b>${n('trial')}</b><small>${main.length-live.length} expired · ${S.adm.length-main.length} branch(es)</small></div>
- <div class="card">Monthly value<b>${kes(mrr)}</b><small>active plans at monthly price</small></div>
- <div class="card">Collected ${mo}<b>${kes(thisMonth)}</b><small>${S.rev.slice(1,4).map(r=>esc(r.month)+': '+kes(r.amount)).join('<br>')||'no earlier months'}</small></div></div>
- <div class="chips per">${[['shops','Shops'],['payments','Payments'],['agents','Agents'],['growth','Growth'],['errors','Errors'],['settings','Settings']].map(([k,l])=>`<button class="s${T==k?' on':''}" onclick="adminTab('${k}')">${l}</button>`).join('')}</div>
- ${T=='payments'?adminPayments():T=='agents'?adminAgents():T=='growth'?adminGrowth():T=='settings'?adminSettings():T=='errors'?adminErrors():adminShops()}`};
+ const n=k=>live.filter(s=>s.plan==k).length,paying=n('basic')+n('standard')+n('premium'),mrr=['basic','standard','premium'].reduce((a,k)=>a+n(k)*PLANS[k].m,0);
+ const mo=td.slice(0,7),thisMonth=+(S.rev.find(r=>r.month==mo)||{}).amount||0,prev=S.rev.find(r=>r.month<mo),T=S.adt||'shops';
+ const C=k=>S.adm.filter(s=>shopStatus(s)[k]).length,todo=[['expiring','⏳',C('expiring'),'ending this week'],['expired','⛔',C('expired'),'expired'],['del','🗑',C('del'),'delete request(s)']].filter(x=>x[2]);
+ const monthName=new Date(td+'T12:00:00').toLocaleDateString('en-KE',{month:'long'});
+ return`<div class="ahd"><div><h2>Admin</h2><small>${esc(new Date().toLocaleDateString('en-KE',{weekday:'long',day:'numeric',month:'long'}))}</small></div><button class="s" onclick="loadAdmin()" title="Refresh">↻</button></div>
+ <div class="card ahero"><span>Collected in ${esc(monthName)}</span><b>${kes(thisMonth)}</b>
+  <small>${prev?`${esc(prev.month)}: ${kes(prev.amount)}`:'First month of payments'} · Monthly value of active plans <b class="sm">${kes(mrr)}</b></small></div>
+ <div class="ast">
+  <div class="card"><i>💳</i><b>${paying}</b><span>Paying</span><small>${n('basic')} B · ${n('standard')} S · ${n('premium')} P</small></div>
+  <div class="card"><i>🎁</i><b>${n('trial')}</b><span>On trial</span><small>${main.length} shop(s) in total</small></div>
+  <div class="card"><i>⛔</i><b>${main.length-live.length}</b><span>Expired</span><small>${S.adm.length-main.length} branch(es)</small></div></div>
+ ${todo.length&&T=='shops'?`<div class="atodo">📌 Follow up: ${todo.map(([k,i,c,l])=>`<button class="s" onclick="S.af='${k}';adminRender()">${i} ${c} ${l}</button>`).join('')}</div>`:''}
+ <div class="atabs per">${[['shops','🏪','Shops'],['payments','💳','Money'],['agents','🤝','Agents'],['growth','📈','Growth'],['errors','⚠️','Errors'],['settings','⚙️','Settings']].map(([k,i,l])=>`<button class="${T==k?'on':''}" onclick="adminTab('${k}')"><i>${i}</i><span>${l}</span></button>`).join('')}</div>
+ <div class="apane">${T=='payments'?adminPayments():T=='agents'?adminAgents():T=='growth'?adminGrowth():T=='settings'?adminSettings():T=='errors'?adminErrors():adminShops()}</div>`};
 // --- Shops with follow-up filters
 const AF=[['all','All'],['expiring','Ending in 7 days'],['expired','Expired'],['trial','On trial'],['inactive','Not selling 7+ days'],['del','Delete requests']];
 function adminShops(){const f=S.af||'all',cnt=k=>k=='all'?S.adm.length:S.adm.filter(s=>shopStatus(s)[k]).length;
- return`<div class="chips per">${AF.map(([k,l])=>`<button class="s${f==k?' on':''}" onclick="S.af='${k}';adminRender()">${l} (${cnt(k)})</button>`).join('')}</div>
- <input placeholder="Search shop, owner email, phone or agent" value="${esc(S.aq||'')}" oninput="S.aq=this.value;$('#al').innerHTML=adminList()"><div id="al">${adminList()}</div>`}
+ return`<div class="afil per">${AF.map(([k,l])=>`<button class="${f==k?'on':''}" onclick="S.af='${k}';adminRender()">${l} <em>${cnt(k)}</em></button>`).join('')}</div>
+ <div class="asrch"><span>🔍</span><input placeholder="Search shop, owner, phone or agent" value="${esc(S.aq||'')}" oninput="S.aq=this.value;$('#al').innerHTML=adminList()"></div><div id="al">${adminList()}</div>`}
 function adminList(){const q=(S.aq||'').toLowerCase(),f=S.af||'all',typ=t=>(TYPES.find(x=>x[0]==t)||[0,t])[1];
  const L=S.adm.filter(s=>(f=='all'||shopStatus(s)[f])&&[s.name,s.owner_email,who(s.owner_email),s.phone,s.agent_code,s.referred_by].join(' ').toLowerCase().includes(q));
  if(f=='expiring'||f=='expired')L.sort((a,b)=>(a.paid_until||'')<(b.paid_until||'')?-1:1);
- return L.map(s=>{const st=shopStatus(s),par=s.parent_id&&S.adm.find(x=>x.id==s.parent_id);
-  return`<div class="row"><div>${esc(s.name)} · <b>${esc(planName(s.plan))}</b><small>${esc(who(s.owner_email)||'no owner')}${s.phone?' · '+esc(s.phone):''} · ${esc(typ(s.type))} · ${s.members} user(s) · ${s.products} products</small>
-  ${par||s.agent_code||s.referred_by?`<small>${par?'Branch of '+esc(par.name):''}${s.agent_code?' Agent '+esc(s.agent_code):''}${s.referred_by?' Referred by '+esc(s.referred_by):''}</small>`:''}
-  <small><span class="${st.expired?'low':st.expiring?'ex':''}">${st.expired?'EXPIRED '+esc(s.paid_until):st.expiring?`Ends in ${st.days} day(s): ${esc(s.paid_until)}`:'Paid until '+esc(s.paid_until||'-')}</span> · 30 days: ${kes(s.sales_30d)}${st.last?' · last sale '+esc(st.last):' · no sales yet'}${st.inactive&&!st.expired?' · <span class="ex">not selling</span>':''}</small>
-  ${s.deletion_requested_at?`<small class="low">Owner asked to delete this shop on ${esc(String(s.deletion_requested_at).slice(0,10))}</small>`:''}</div>
-  <div class="qb">${s.parent_id?'':`<button class="s" onclick="adminPay('${s.id}')">+ Payment</button><button class="s" onclick="adminGift('${s.id}')">🎁 Days</button>`}${s.phone?`<a href="${esc(ownerWa(s))}" target="_blank" rel="noopener"><button class="s">💬</button></a>`:''}<button class="s" onclick="adminType('${s.id}')">Type</button>${s.deletion_requested_at?`<button class="s" onclick="adminDelete('${s.id}')">Delete</button>`:''}</div></div>`}).join('')||'<p>No shops match.</p>'}
+ return L.map(s=>{const st=shopStatus(s),par=s.parent_id&&S.adm.find(x=>x.id==s.parent_id),cls=st.expired?'bad':st.expiring?'warn':s.plan=='trial'?'trial':'ok';
+  const badge=st.expired?`Expired ${esc(s.paid_until)}`:st.expiring?`Ends in ${st.days} day(s)`:`Until ${esc(s.paid_until||'-')}`;
+  return`<div class="card ashop ${cls}"><div class="ash"><div class="aav">${esc((s.name||'?').trim().charAt(0).toUpperCase())}</div>
+   <div class="ani"><b>${esc(s.name)}</b><small>${esc(who(s.owner_email)||'no owner')}${s.phone&&who(s.owner_email)!=s.phone?' · '+esc(s.phone):''}</small></div>
+   <div class="abg"><span class="apl">${esc(planName(s.plan))}</span><span class="ast2 ${cls}">${badge}</span></div></div>
+  <div class="amet"><span>🏷 ${esc(typ(s.type))}</span><span>👥 ${s.members}</span><span>📦 ${s.products}</span><span>💰 ${kes(s.sales_30d)} <small>30 days</small></span><span>🕒 ${st.last?esc(st.last):'no sales yet'}</span></div>
+  ${par||s.agent_code||s.referred_by?`<small class="ameta">${par?'Branch of '+esc(par.name):''}${s.agent_code?' · Agent '+esc(s.agent_code):''}${s.referred_by?' · Referred by '+esc(s.referred_by):''}</small>`:''}
+  ${st.inactive&&!st.expired?'<small class="ameta ex">⚠ Not selling lately</small>':''}
+  ${s.deletion_requested_at?`<small class="ameta low">🗑 Owner asked to delete this shop on ${esc(String(s.deletion_requested_at).slice(0,10))}</small>`:''}
+  <div class="aact">${s.parent_id?'':`<button class="p" onclick="adminPay('${s.id}')">+ Payment</button><button class="s" onclick="adminGift('${s.id}')">🎁 Days</button>`}${s.phone?`<a href="${esc(ownerWa(s))}" target="_blank" rel="noopener"><button class="s">💬 WhatsApp</button></a>`:''}<button class="s" onclick="adminType('${s.id}')">Type</button>${s.deletion_requested_at?`<button class="s" onclick="adminDelete('${s.id}')">Delete</button>`:''}</div></div>`}).join('')||'<p class="lb">No shops match.</p>'}
 // WhatsApp the shop owner with a message that fits their situation
 function ownerWa(s){const st=shopStatus(s),price=kes(PLANS[PLANS[s.plan]?s.plan:'standard'].m),pay=`Pay ${price} by M-Pesa to ${PAY_TO} and send us the code. Asante!`;
  const m=st.expired?`Habari! Your Duka subscription for ${s.name} ended on ${s.paid_until}. Your records are safe. ${pay}`
