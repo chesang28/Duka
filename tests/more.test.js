@@ -21,7 +21,8 @@ const R=[];const check=(n,ok,x='')=>R.push(`${ok?'PASS':'FAIL'}  ${n}${x?'  ('+x
   S.uid='u1';S.email='owner@x.com';S.role='owner';S.settings={};S.shop={ui_mode:'full',id:'shop1',name:'Test Duka',type:'general',plan:'standard',paid_until:'2099-01-01',referral_code:'ABC123'};S.members=[{role:'owner',shops:S.shop}];S.tab='more';
   return load().then(()=>render())});
  let m=await page.locator('main').innerText();
- check('More shows shop details, payments, account, delete',/How customers pay you/.test(m)&&/Subscription payments/.test(m)&&/owner@x.com/.test(m)&&/Delete my shop/.test(m));
+ check('More shows tiles, account and delete',/Shop details/.test(m)&&/Duka payments/.test(m)&&/owner@x.com/.test(m)&&/Delete my shop/.test(m)&&await page.locator('.tile').count()>=6);
+ await page.click('.tile:has-text("Shop details")');check('shop details page opens',/How customers pay you/.test(await page.locator('main').innerText())&&await page.locator('button:has-text("‹ Back")').count()===1);
  // Edit shop: till + footer
  await page.locator('.row',{hasText:'How customers pay you'}).locator('button').click();
  await page.selectOption('#sft','till');await page.fill('#sfm','123456');await page.fill('#sff','Karibu tena!');await page.fill('#sfn','Mama Mboga Shop');
@@ -37,18 +38,18 @@ const R=[];const check=(n,ok,x='')=>R.push(`${ok?'PASS':'FAIL'}  ${n}${x?'  ('+x
  // Reminder text includes till
  const w=await page.evaluate(()=>decodeURIComponent(wa({name:'Jane',phone:'0712345678',balance:500}).split('text=')[1]));check('debt reminder includes till',/Till 123456/.test(w),w);
  // Staff permissions
- await page.evaluate(()=>document.querySelectorAll('details.sec').forEach(d=>{if(!/Delete/.test(d.querySelector('summary').textContent))d.open=true}));await page.click('button:has-text("Permissions")');await page.uncheck('#pm_credit');await page.check('#pm_discount');await page.click('.sheet button:has-text("Save")');await page.waitForTimeout(300);
+ await page.click('button:has-text("‹ Back")');await page.click('.tile:has-text("Staff")');await page.click('button:has-text("Permissions")');await page.uncheck('#pm_credit');await page.check('#pm_discount');await page.click('.sheet button:has-text("Save")');await page.waitForTimeout(300);
  const pr=await page.evaluate(()=>__db.inv[0].perms);check('permissions saved',pr.credit===false&&pr.discount===true&&pr.void===true);
  // Payment history
- await page.click('.row:has-text("Subscription payments") button');const ph=await page.locator('.sheet').innerText();check('payment history',/SKL2ABC/.test(ph)&&/KES 5,400/.test(ph));
+ await page.click('nav button:has-text("More")');await page.click('.tile:has-text("Duka payments")');const ph=await page.locator('.sheet').innerText();check('payment history',/SKL2ABC/.test(ph)&&/KES 5,400/.test(ph));
  await page.click('.sheet button:has-text("Close")');
  // Change password: wrong then right
- await page.click('button:has-text("Change password")');await page.fill('#pw0','wrong');await page.fill('#pw1','newpass123');await page.fill('#pw2','newpass123');
+ await page.click('.tile:has-text("Password")');await page.fill('#pw0','wrong');await page.fill('#pw1','newpass123');await page.fill('#pw2','newpass123');
  await page.click('.sheet button:has-text("Save password")');await page.waitForTimeout(200);check('wrong current password rejected',R.some(l=>/current password is not correct/.test(l)));
  await page.fill('#pw0','oldpass123');await page.click('.sheet button:has-text("Save password")');await page.waitForTimeout(200);
  check('password changed',await page.evaluate(()=>__db.pw)==='newpass123');
  // Delete request with wrong then right name
- await page.click('details.sec:has-text("Delete my shop") > summary');answer='nope';await page.click('button:has-text("Ask to delete my shop")');await page.waitForTimeout(200);
+ await page.click('button.lnk:has-text("Delete my shop")');answer='nope';await page.click('button:has-text("Ask to delete my shop")');await page.waitForTimeout(200);
  check('delete needs exact shop name',!/Deletion requested/.test(await page.locator('main').innerText()));
  answer='mama mboga shop';await page.click('button:has-text("Ask to delete my shop")');await page.waitForTimeout(300);
  check('delete request shown with cancel',/Deletion requested on/.test(await page.locator('main').innerText())&&await page.locator('button:has-text("Cancel the request")').count()===1);

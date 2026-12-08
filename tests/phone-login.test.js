@@ -65,7 +65,7 @@ const R = []; const check = (n, ok, x = '') => R.push(`${ok ? 'PASS' : 'FAIL'}  
 
   // Owner adds staff by phone in the demo: a join code is shown
   await page.reload(); await page.waitForSelector('#em'); await page.click('button:has-text("Try a demo shop")'); await page.waitForSelector('nav');
-  await page.click('nav button:has-text("More")'); await page.click('details.sec:has-text("Staff") > summary');
+  await page.click('nav button:has-text("More")'); await page.click('.tile:has-text("Staff")');
   alerts.length = 0; await page.fill('#se', '0722 111 222'); await page.click('button:has-text("Add staff")'); await page.waitForTimeout(400);
   const staff = await page.locator('main').innerText();
   check('owner sees the join code for a phone invite', /0722111222[\s\S]*Join code \d{6}/.test(staff) && alerts.some((a) => /join code: \d{6}/.test(a)));

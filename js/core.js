@@ -217,7 +217,7 @@ function referralCard(){if(S.role!='owner'||S.shop.is_branch||!S.shop.referral_c
  <p><a href="https://wa.me/?text=${msg}" target="_blank" rel="noopener"><button class="s">Share on WhatsApp</button></a></p></div>`}
 
 const TABS={sell:'Sell',stock:'Stock',debts:'Debts',today:'Today',more:'More'},TICON={sell:'🛒',stock:'📦',debts:'📒',today:'📊',more:'☰',admin:'🛠'};
-function go(t){if(t=='admin')return loadAdmin();S.tab=t;render()}
+function go(t){if(t=='admin')return loadAdmin();if(t=='more')S.mp=null;S.tab=t;render()}
 function render(){S.inApp=true;if(S.tab=='admin'&&!S.adm)S.tab='today';
  const tabs=Object.keys(TABS).filter(t=>!(S.role=='staff'&&t=='stock')).concat(S.admin&&!S.offline?['admin']:[]);
  app.innerHTML=`<main>${S.demo?demoBar():''}${statusBar()}${annBar()}${VIEWS[S.tab]()}</main><nav>${tabs.map(t=>`<button class="${S.tab==t?'on':''}" onclick="go('${t}')"><i class="ti">${TICON[t]}</i><span>${TABS[t]||'Admin'}</span></button>`).join('')}</nav>`}

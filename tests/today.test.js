@@ -61,8 +61,9 @@ const R=[];const check=(n,ok,x='')=>R.push(`${ok?'PASS':'FAIL'}  ${n}${x?'  ('+x
  check('order list suggests amounts',/Sugar: 17 kg/.test(ol)&&/Oil 1L: 10 bottle/.test(ol),ol.replace(/\n/g,' | '));
  await page.click('.sheet button:has-text("Close")');
  // More tab
- await page.click('nav button:has-text("More")');await page.evaluate(()=>document.querySelectorAll('details.sec').forEach(d=>d.open=true));m=await page.locator('main').innerText();
- check('More tab: plan, staff, cash counts, downloads, settings',/Plan/.test(m)&&/Staff/.test(m)&&/Cash counts/.test(m)&&/Download your data/.test(m)&&/Log out/.test(m));
+ await page.click('nav button:has-text("More")');m=await page.locator('main').innerText();
+ check('More tab: plan, staff, downloads, log out',/Standard/.test(m)&&/Staff and cash counts/.test(m)&&/Download your data/.test(m)&&/Log out/.test(m));
+ await page.click('.tile:has-text("Staff and cash counts")');check('staff page shows cash counts',/Cash counts/.test(await page.locator('main').innerText()));
  await page.screenshot({path:OUT+'today-3-more.png'});
  check('no JavaScript errors',errs.length===0,errs.join(' | '));
  console.log(R.join('\n'));await b.close();if(R.some(l=>l.startsWith('FAIL')))process.exitCode=1})().catch(e=>{console.log(R.join('\n'));console.log('CRASH',e.message.split('\n')[0]);process.exit(1)});

@@ -24,23 +24,8 @@ const VIEWS={
   ${isTodayRange()?sec('recent','🧾 Recent sales',recent()):''}
   ${sec('low','📦 Running low',lowList+(low.length&&own&&!simple?'<p><button class="s" onclick="orderList()">📦 Order list</button></p>':''),true,low.length?`<b class="cnt">${low.length}</b>`:'')}
   ${expiry?sec('expiry','⏳ Expiry watch (30 days)',expiry):''}`},
- more:()=>{const own=S.role=='owner',main=own&&!S.shop.is_branch;return`<h2 style="margin:4px 0 12px">${esc(S.shop.name)}</h2>
-  ${S.members&&S.members.length>1?shopSwitcher():''}
-  ${own?`<div class="row"><div><span>Plan</span> · ${esc(planName(S.shop.plan))}${S.shop.is_branch?' (from main shop)':''}<small class="${S.shop.paid_until&&S.shop.paid_until<=soon(5)?'low':''}">Paid until ${esc(S.shop.paid_until||'-')}</small></div>${S.shop.is_branch?'':'<button class="s" onclick="showPlans()">Renew / upgrade</button>'}</div>`:`<p><small>Paid until ${esc(S.shop.paid_until||'-')}</small></p>`}
-  ${own?sec('shop','🏪 Shop details',`<div class="row"><div>${esc(S.shop.name)}<small>${esc(S.shop.phone||'No phone')} · KRA PIN ${esc(S.shop.kra_pin||'not set')}</small></div><button class="s" onclick="shopForm()">Edit</button></div>
-  <div class="row"><div>How customers pay you<small>${payLine()?esc(payLine()):'Not set. Shown on receipts and debt reminders.'}</small></div><button class="s" onclick="shopForm()">Edit</button></div>
-  <div class="row"><div>Receipt message<small>${esc(footer())}</small></div><button class="s" onclick="shopForm()">Edit</button></div>
-  <p><button class="s" onclick="testPrint()">🖨 Print a test receipt</button></p>
-  ${S.shop.plan=='premium'&&!S.shop.is_branch?`<div class="row"><div>Branches<small>${S.shop.branches||0} of 2 extra shops used</small></div>${(S.shop.branches||0)<2?'<button class="s" onclick="addBranch()">Add branch</button>':''}</div>`:''}
-  ${main?`<div class="row"><div>Subscription payments<small>What you have paid for Duka</small></div><button class="s" onclick="payHistory()">View</button></div>`:''}`):''}
-  ${own?sec('team','👥 Staff and cash counts',staffView()+(isSimple()?'':cashCountHistory()),false):''}
-  ${own?sec('data','📤 Download your data',exportButtons(),false):''}
-  ${referralCard()?sec('invite','🎁 Invite a shop, get a free month',referralCard(),false):''}
-  ${sec('account','⚙️ Account and settings',`<div class="row"><div>${esc(who(S.email))}<small>${own?'Owner':'Staff'} · ${esc((TYPES.find(t=>t[0]==S.shop.type)||[0,S.shop.type])[1])}</small></div><button class="s" onclick="pwForm()">Change password</button></div>
-  ${own?modeRow():''}<div class="tools"><button class="s" onclick="toggleTheme()">🌗 Switch light / dark</button><button class="s" onclick="setLang(LANG=='sw'?'en':'sw')">🌐 ${LANG=='sw'?'English':'Kiswahili'}</button></div>`)}
-  ${sec('help','❓ How do I…?',helpSection(),false)}
-  <p><button style="width:100%" onclick="logout()">Log out</button></p><p class="lb ver">Duka ${APP_VERSION}</p>
-  ${main?sec('delete','🗑 Delete my shop',deleteZone(),false):''}`}};
+ // More: see js/more.js
+};
 
 // Tap anywhere on a product to add it.
 function plist(){const q=S.q.toLowerCase();return S.products.filter(p=>(p.name+' '+(p.variant||'')+' '+(p.category||'')+' '+(p.sku||'')).toLowerCase().includes(q)).map(p=>
