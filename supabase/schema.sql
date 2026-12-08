@@ -1248,3 +1248,20 @@ begin
   if position('from i group by name' in def) = 0 then raise exception 'shop_report changed; update by hand'; end if;
   execute replace(def, 'from i group by name', 'from i where unit_price >= 0 group by name');
 end $$;
+
+-- ================================ duka_09_discount_not_more_than_sale ================================
+-- A discount line can never be bigger than the items already on that sale (the app saves the discount line last).
+create or replace function private.check_sale_item_discount() returns trigger
+language plpgsql security invoker set search_path = public as $$
+declare items numeric;
+begin
+  if new.unit_price < 0 then
+    if new.product_id is not null then raise exception 'Only a discount line can have a negative price'; end if;
+    if current_user in ('anon','authenticated') and not private.staff_can(new.shop_id, 'discount') then
+      raise exception 'You are not allowed to give discounts. Ask the shop owner.';
+    end if;
+    select coalesce(sum(qty * unit_price), 0) into items from sale_items where sale_id = new.sale_id;
+    if new.qty * -new.unit_price > items then raise exception 'The discount is more than the sale'; end if;
+  end if;
+  return new;
+end $$;
