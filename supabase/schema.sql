@@ -1223,3 +1223,28 @@ language sql security definer set search_path = public, auth as $$
 $$;
 revoke all on function public.svc_phone_signups_last_hour() from public, anon, authenticated;
 grant execute on function public.svc_phone_signups_last_hour() to service_role;
+
+-- ================================ duka_08_sale_discounts ================================
+-- duka_08_sale_discounts: a discount on a whole sale is saved as a sale line with no product and a negative price.
+-- Only owners and staff with the "discount" permission may save one; best-seller lists leave it out.
+create function private.check_sale_item_discount() returns trigger
+language plpgsql security invoker set search_path = public as $$
+begin
+  if new.unit_price < 0 then
+    if new.product_id is not null then raise exception 'Only a discount line can have a negative price'; end if;
+    if current_user in ('anon','authenticated') and not private.staff_can(new.shop_id, 'discount') then
+      raise exception 'You are not allowed to give discounts. Ask the shop owner.';
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function private.check_sale_item_discount() from public;
+grant execute on function private.check_sale_item_discount() to authenticated;
+create trigger trg_sale_item_discount before insert on public.sale_items for each row execute function private.check_sale_item_discount();
+
+do $$
+declare def text := pg_get_functiondef('public.shop_report(uuid,date,date)'::regprocedure);
+begin
+  if position('from i group by name' in def) = 0 then raise exception 'shop_report changed; update by hand'; end if;
+  execute replace(def, 'from i group by name', 'from i where unit_price >= 0 group by name');
+end $$;

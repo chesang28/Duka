@@ -38,12 +38,24 @@ function cartChanged(){$('#cart').innerHTML=cartView();const pl=$('#pl');if(pl)p
 const LOOSE={kg:[.25,.5,1,2],L:[.25,.5,1,2],m:[.5,1,2,5],g:[100,250,500,1000],ml:[100,250,500,1000]};
 const rq=n=>Math.round(n*1e4)/1e4, r2=n=>Math.round(n*100)/100;
 const fq=n=>{n=+n;return{0.25:'¼',0.5:'½',0.75:'¾'}[n]||String(rq(n))};
-const total=()=>r2(Object.entries(S.cart).reduce((a,[id,q])=>a+q*price(S.products.find(p=>p.id==id)),0));
-function cartView(){const e=Object.entries(S.cart);if(!e.length)return'';const t=total();
+const subtotal=()=>r2(Object.entries(S.cart).reduce((a,[id,q])=>a+q*price(S.products.find(p=>p.id==id)),0));
+// Discount on the whole sale: S.disc = {p:10} (percent) or {a:100} (KES). Saved as a "Discount" line so profit stays right.
+const discAmt=()=>{const d=S.disc,s=subtotal();if(!d||!s)return 0;return Math.min(s,r2(d.p!=null?s*d.p/100:d.a))};
+const total=()=>r2(subtotal()-discAmt());
+function setDiscount(){if(!can('discount'))return;const s=subtotal(),v=prompt(`Discount for this sale (total ${kes(s)}).\nType an amount like 100, or a percent like 10%`,S.disc?(S.disc.p!=null?S.disc.p+'%':S.disc.a):'');
+ if(v===null)return;const t=v.replace(/[\s,]/g,'').replace(/^(kes|ksh|sh)/i,'');if(!t||+t===0){S.disc=null;return cartChanged()}
+ const m=t.match(/^(\d+(?:\.\d+)?)(%?)$/);if(!m)return alert('Type a number like 100, or a percent like 10%');
+ const d=m[2]?{p:Math.min(100,+m[1])}:{a:+m[1]};if(!m[2]&&d.a>s)return alert(`The discount is more than the total (${kes(s)}).`);
+ const cost=r2(Object.entries(S.cart).reduce((a,[id,q])=>a+q*(+S.products.find(p=>p.id==id).buy_price||0),0)),after=r2(s-(d.p!=null?s*d.p/100:d.a));
+ if(after<cost&&!confirm(`After the discount you get ${kes(after)}, less than the ${kes(cost)} the items cost you. Give it anyway?`))return;
+ S.disc=d;cartChanged()}
+function cartView(){const e=Object.entries(S.cart);if(!e.length){S.disc=null;return''}const t=total(),d=discAmt();
  return`<button class="cbar" onclick="$('#cart').scrollIntoView({behavior:'smooth',block:'start'})"><span>🛒 ${e.length} item(s)</span><b>${kes(t)}</b><span class="go">Pay ›</span></button>
  <h3 style="display:flex;justify-content:space-between;align-items:center">Cart <button class="s" onclick="clearCart()">Clear cart</button></h3>${e.map(([id,q])=>{const p=S.products.find(x=>x.id==id),qs=LOOSE[p.unit];return`<div class="row cl"><div>${pIcon(p)}${pn(p)} × ${fq(q)} ${esc(p.unit)}<small>${kes(r2(q*price(p)))}${q>p.stock_qty?` · <span class="low">only ${fq(p.stock_qty)} in stock</span>`:''}</small>
   ${qs?`<div class="chips">${qs.map(v=>`<button class="s${+q==v?' on':''}" onclick="setQ('${id}',${v})">${fq(v)}</button>`).join('')}<button class="s" onclick="byMoney('${id}')">By KES</button></div>`:''}</div>
   <div class="qb"><button class="s" onclick="dec('${id}')">−</button><button class="s" onclick="add('${id}',true)">+</button><button class="s" onclick="setQty('${id}')">Qty</button>${can('discount')?`<button class="s" onclick="setPrice('${id}')">Price</button>`:''}</div></div>`}).join('')}
+ ${d?`<div class="row disc"><div>🏷 Discount${S.disc.p!=null?' '+fq(S.disc.p)+'%':''}<small>Before discount ${kes(subtotal())}</small></div><b>−${kes(d)}</b><button class="s" onclick="setDiscount()">Edit</button><button class="s" onclick="S.disc=null;cartChanged()">✕</button></div>`
+  :can('discount')?`<button class="s discb" onclick="setDiscount()">🏷 Give a discount</button>`:''}
  <div class="m">${['cash','mpesa',...(can('credit')?['debt']:[])].map(m=>`<button class="${S.method==m?'on':''}" onclick="S.method='${m}';cartChanged()">${{cash:'💵',mpesa:'📱',debt:'📒'}[m]} ${m=='mpesa'?'M-Pesa':m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
  ${S.method=='debt'?`<select onchange="if(this.value=='__new'){this.value='';customerForm(null,id=>{S.cust=id;render()})}else{S.cust=this.value;cartChanged()}"><option value="">Choose customer</option><option value="__new">+ New customer</option>${activeCustomers().map(c=>`<option value="${c.customer_id}" ${S.cust==c.customer_id?'selected':''}>${esc(c.name)}${+c.balance>0?' · owes '+kes(c.balance):''}</option>`).join('')}</select>${custLine()}`:''}
  ${S.method=='cash'?`<div class="g"><input id="given" type="number" inputmode="numeric" placeholder="Customer gave (optional)" value="${S.given||''}" oninput="S.given=this.value;$('#chg').innerHTML=changeText()"><div class="card" id="chg" style="padding:10px 12px">${changeText()}</div></div>`:''}
@@ -61,7 +73,7 @@ function setQ(id,v){S.cart[id]=v;cartChanged()}
 function byMoney(id){const p=S.products.find(x=>x.id==id),pr=price(p);if(!(pr>0))return alert('Set a selling price for this product first');
  const a=parseFloat(prompt(`How much money? (KES)\n${p.name}: ${kes(pr)} per ${p.unit}`,''));if(!(a>0))return;
  S.cart[id]=rq(a/pr);cartChanged()}
-function clearCart(){if(Object.keys(S.cart).length>1&&!confirm('Clear the cart?'))return;S.cart={};S.pr={};S.given='';cartChanged()}
+function clearCart(){if(Object.keys(S.cart).length>1&&!confirm('Clear the cart?'))return;S.cart={};S.pr={};S.disc=null;S.given='';cartChanged()}
 async function checkout(){
  const items=Object.entries(S.cart).map(([id,q])=>({p:S.products.find(x=>x.id==id),q}));
  const over=items.filter(({p,q})=>q>p.stock_qty);if(over.length&&!confirm('Not enough stock: '+over.map(({p})=>p.name+' ('+p.stock_qty+' left)').join(', ')+'. Sell anyway?'))return;
@@ -76,10 +88,11 @@ async function checkout(){
  const sid=crypto.randomUUID();
  const sale={id:sid,shop_id:S.shop.id,customer_id:S.method=='debt'?S.cust:null,total:t,paid,method:S.method,mpesa_code:code,created_by:S.uid,created_at:new Date().toISOString()};
  const rows=items.map(({p,q})=>({id:crypto.randomUUID(),sale_id:sid,shop_id:S.shop.id,product_id:p.id,name:p.name+(p.variant?' · '+p.variant:''),qty:q,unit_price:price(p),unit_cost:p.buy_price}));
+ const dsc=discAmt();if(dsc>0)rows.push({id:crypto.randomUUID(),sale_id:sid,shop_id:S.shop.id,product_id:null,name:'Discount'+(S.disc.p!=null?' '+fq(S.disc.p)+'%':''),qty:1,unit_price:-dsc,unit_cost:0});
  const x={sale,items:rows};let queued=false;
  try{if(!navigator.onLine)throw new Error('offline');await pushSale(x)}
  catch(e){if(!isNet(e))return alert(e.message||e);setQueue([...queue(),x]);queued=true;S.offline=!navigator.onLine}
- S.cart={};S.pr={};S.cust='';S.q='';S.given='';
+ S.cart={};S.pr={};S.disc=null;S.cust='';S.q='';S.given='';
  if(queued){items.forEach(({p,q})=>p.stock_qty=+p.stock_qty-q);S.sales.unshift({...sale,voided:false,sale_items:rows,pending:true});saveCache()}
  else{try{await load();saveCache()}catch(e){}}
  render();showReceipt({...sale,voided:false,sale_items:rows,pending:queued})}
@@ -88,7 +101,7 @@ async function checkout(){
 function receiptLines(s){const c=s.customer_id&&S.customers.find(x=>x.customer_id==s.customer_id),d=new Date(s.created_at);
  return{c,no:String(s.id).slice(0,8).toUpperCase(),when:d.toLocaleString('en-KE',{timeZone:'Africa/Nairobi',dateStyle:'medium',timeStyle:'short'}),items:s.sale_items||[]}}
 function receiptText(s){const r=receiptLines(s),L=[S.shop.name,S.shop.kra_pin?'KRA PIN: '+S.shop.kra_pin:'',r.when+' · Receipt '+r.no,'----'];
- r.items.forEach(i=>L.push(`${i.name} x${+i.qty} @ ${kes(i.unit_price)} = ${kes(i.qty*i.unit_price)}`));
+ r.items.forEach(i=>L.push(+i.unit_price<0?`${i.name}: -${kes(-i.qty*i.unit_price)}`:`${i.name} x${+i.qty} @ ${kes(i.unit_price)} = ${kes(i.qty*i.unit_price)}`));
  L.push('----','TOTAL: '+kes(s.total),'Paid: '+kes(s.paid)+' ('+(s.method=='mpesa'?'M-Pesa':s.method)+')');
  if(+s.total>+s.paid)L.push('Balance: '+kes(s.total-s.paid));if(s.mpesa_code)L.push('M-Pesa: '+s.mpesa_code);if(s.voided)L.push('*** VOIDED ***');
  if(payLine())L.push('',payLine());L.push('',footer());return L.filter((x,i)=>x!==''||i>3).join('\n')}
@@ -97,7 +110,7 @@ function showReceipt(s){const r=receiptLines(s),ph=r.c&&r.c.phone?(r.c.phone.rep
  <h3>${s.test?'Test receipt':s.pending?'Sale saved on this phone ✔':'Sale saved ✔'}</h3>${s.pending?'<p class="lb">You are offline. It will sync automatically when you are back online.</p>':''}
  <div class="rc" id="rcpt" data-nt><h4>${esc(S.shop.name)}</h4>${S.shop.phone?`<div class="c">${esc(S.shop.phone)}</div>`:''}${S.shop.kra_pin?`<div class="c">KRA PIN: ${esc(S.shop.kra_pin)}</div>`:''}
  <div class="c">${esc(r.when)} · No. ${esc(r.no)}</div><hr>
- ${r.items.map(i=>`<div>${esc(i.name)}</div><div class="l"><span>${+i.qty} × ${kes(i.unit_price)}</span><span>${kes(i.qty*i.unit_price)}</span></div>`).join('')}<hr>
+ ${r.items.map(i=>+i.unit_price<0?`<div class="l"><span>${esc(i.name)}</span><span>−${kes(-i.qty*i.unit_price)}</span></div>`:`<div>${esc(i.name)}</div><div class="l"><span>${+i.qty} × ${kes(i.unit_price)}</span><span>${kes(i.qty*i.unit_price)}</span></div>`).join('')}<hr>
  <div class="l t"><span>TOTAL</span><span>${kes(s.total)}</span></div><div class="l"><span>Paid (${s.method=='mpesa'?'M-Pesa':esc(s.method)})</span><span>${kes(s.paid)}</span></div>
  ${+s.total>+s.paid?`<div class="l"><span>Balance</span><span>${kes(s.total-s.paid)}</span></div>`:''}${s.mpesa_code?`<div class="l"><span>M-Pesa code</span><span>${esc(s.mpesa_code)}</span></div>`:''}
  ${r.c?`<div class="l"><span>Customer</span><span>${esc(r.c.name)}</span></div>`:''}${s.voided?'<div class="c t">*** VOIDED ***</div>':''}<hr>${payLine()?`<div class="c">${esc(payLine())}</div>`:''}<div class="c">${esc(footer())}</div></div>

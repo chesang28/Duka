@@ -135,7 +135,7 @@ const stockVal=()=>S.products.reduce((a,p)=>a+p.stock_qty*p.buy_price,0);
 const hm=t=>new Date(t).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Nairobi'});
 function chart(){const d=[...S.days].reverse(),m=Math.max(1,...d.map(x=>+x.sales_total));
  return d.length?`<h3>Last 7 days</h3><div class="bars">${d.map(x=>`<div class="bar"><i style="height:${Math.max(4,Math.round(x.sales_total/m*80))}px"></i><small>${x.day.slice(8)}</small></div>`).join('')}</div><p class="lb">Week: sales ${kes(d.reduce((a,x)=>a+ +x.sales_total,0))} · profit ${kes(d.reduce((a,x)=>a+ +x.profit_estimate,0))}</p>`:''}
-function topSellers(){const m={};S.sales.filter(s=>!s.voided).forEach(s=>(s.sale_items||[]).forEach(i=>{m[i.name]=m[i.name]||{q:0,r:0};m[i.name].q+=+i.qty;m[i.name].r+=i.qty*i.unit_price}));
+function topSellers(){const m={};S.sales.filter(s=>!s.voided).forEach(s=>(s.sale_items||[]).filter(i=>+i.unit_price>=0).forEach(i=>{m[i.name]=m[i.name]||{q:0,r:0};m[i.name].q+=+i.qty;m[i.name].r+=i.qty*i.unit_price}));
  const t=Object.entries(m).sort((a,b)=>b[1].r-a[1].r).slice(0,5);
  return t.length?`<h3>Top sellers (7 days)</h3>${t.map(([n,v],i)=>`<div class="row"><div>${i+1}. ${esc(n)}<small>${v.q} sold</small></div><b>${kes(v.r)}</b></div>`).join('')}`:''}
 function payMix(){const td=today(),x={cash:0,mpesa:0,debt:0};

@@ -117,7 +117,7 @@ function demoBackend(db) {
     const e = db.expenses.filter((x) => x.spent_on >= from && x.spent_on <= to), pu = db.purchases.filter((x) => inR(x.created_at)), sp = db.supplier_payments.filter((x) => inR(x.created_at));
     const sum = (a, f) => r2(a.reduce((t, x) => t + +f(x), 0)), days = {}, staff = {}, top = {};
     s.forEach((x) => { const k = nbDate(x.created_at); days[k] = (days[k] || 0) + +x.total; staff[x.created_by] = staff[x.created_by] || { user: x.created_by, sales: 0, count: 0 }; staff[x.created_by].sales += +x.total; staff[x.created_by].count++; });
-    items.forEach((i) => { const t = (top[i.name] = top[i.name] || { name: i.name, qty: 0, revenue: 0, profit: 0 }); t.qty += +i.qty; t.revenue += i.qty * i.unit_price; t.profit += i.qty * (i.unit_price - i.unit_cost); });
+    items.filter((i) => +i.unit_price >= 0).forEach((i) => { const t = (top[i.name] = top[i.name] || { name: i.name, qty: 0, revenue: 0, profit: 0 }); t.qty += +i.qty; t.revenue += i.qty * i.unit_price; t.profit += i.qty * (i.unit_price - i.unit_cost); });
     return { from, to, sales_total: sum(s, (x) => x.total), sales_count: s.length, cash_sales: sum(s.filter((x) => x.method != 'mpesa'), (x) => x.paid), mpesa_sales: sum(s.filter((x) => x.method == 'mpesa'), (x) => x.paid),
       new_debt: sum(s, (x) => x.total - x.paid), debt_cash: sum(d.filter((x) => x.method != 'mpesa'), (x) => x.amount), debt_mpesa: sum(d.filter((x) => x.method == 'mpesa'), (x) => x.amount),
       expenses: sum(e, (x) => x.amount), expenses_cash: sum(e.filter((x) => x.paid_from == 'cash'), (x) => x.amount), purchases: sum(pu, (x) => x.total),

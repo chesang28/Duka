@@ -20,7 +20,7 @@ const R = []; const check = (n, ok, x = '') => R.push(`${ok ? 'PASS' : 'FAIL'}  
   await page.click('button:has-text("Check my list")');
   const pv = await page.locator('#qap').innerText();
   check('preview lists each colour and size', /Save 6 product/.test(pv) && /Suit · Black/.test(pv) && /Suit · Navy/.test(pv) && /Shoes · 42/.test(pv), pv.slice(0, 120));
-  await page.click('#qap button.p'); await page.waitForTimeout(400);
+  await page.click('#qap button.p'); await page.waitForFunction(() => S.products.some((p) => p.name == 'Shoes'), null, { timeout: 5000 }).catch(() => {});
   const suits = await page.evaluate(() => S.products.filter((p) => p.name == 'Suit').map((p) => [p.variant, p.stock_qty, p.sell_price]));
   check('one product per colour, each with its own stock', (await count()) === n0 + 6 && suits.length === 3 && suits.every((s) => s[1] == 5 && s[2] == 3500), JSON.stringify(suits));
   const sh = await page.evaluate(() => S.products.filter((p) => p.name == 'Shoes').map((p) => p.variant + ':' + p.unit).sort());
@@ -30,7 +30,7 @@ const R = []; const check = (n, ok, x = '') => R.push(`${ok ? 'PASS' : 'FAIL'}  
   await page.evaluate(() => productForm());
   check('colour box on a general shop', await page.locator('#pv').count() === 1);
   await page.fill('#pn', 'Dress'); await page.fill('#pv', 'Red, Blue, red'); await page.fill('#ps', '1500'); await page.fill('#pq', '3');
-  await page.click('button:has-text("Save product")'); await page.waitForTimeout(400);
+  await page.click('button:has-text("Save product")'); await page.waitForFunction(() => S.products.some((p) => p.name == 'Dress'), null, { timeout: 5000 }).catch(() => {});
   const dr = await page.evaluate(() => S.products.filter((p) => p.name == 'Dress').map((p) => p.variant).sort());
   check('commas make one product per colour, no repeats', JSON.stringify(dr) == '["Blue","Red"]', JSON.stringify(dr));
 
