@@ -47,7 +47,7 @@ function demoData() {
   debt_payments.push({ id: uid(), shop_id: sid, customer_id: jane.id, amount: 300, method: 'mpesa', mpesa_code: 'SKL2DEMO1', created_at: ago(2) });
   const supplier = { id: uid(), shop_id: sid, name: 'Kabarnet Wholesalers', phone: '0722000000', active: true, created_at: ago(15) };
   return {
-    products, customers, sales, sale_items, debt_payments, expenses, stock_movements,
+    products, customers, sales, sale_items, debt_payments, expenses, stock_movements, layaways: [], layaway_payments: [],
     cash_counts: [{ id: uid(), shop_id: sid, day: nbDate(ago(1)), opening_float: 1000, expected: 6250, counted: 6200, difference: -50, note: null, counted_by: 'demo', created_at: ago(1, -8) }],
     staff_invites: [{ id: uid(), shop_id: sid, email: 'mary@example.com', user_id: 'demo-staff', perms: { credit: true, void: true, expenses: true, discount: false }, created_at: ago(10) }],
     suppliers: [supplier],
@@ -105,6 +105,7 @@ function demoBackend(db) {
     if (st.op == 'delete') { db[table] = (db[table] || []).filter((r) => !match(r)); return ok(null); }
     let L = (views[table] ? views[table]() : (db[table] || []).map((r) => ({ ...r }))).filter(match);
     if (table == 'sales' && /sale_items/.test(st.sel)) L.forEach((s) => (s.sale_items = db.sale_items.filter((i) => i.sale_id == s.id)));
+    if (table == 'layaways' && /layaway_payments/.test(st.sel)) L.forEach((l) => (l.layaway_payments = db.layaway_payments.filter((p) => p.layaway_id == l.id)));
     for (const [c, asc] of [...st.ord].reverse()) L.sort((a, b) => ((a[c] ?? '') < (b[c] ?? '') ? (asc ? -1 : 1) : (a[c] ?? '') > (b[c] ?? '') ? (asc ? 1 : -1) : 0));
     if (st.rng) L = L.slice(st.rng[0], st.rng[1] + 1);
     if (st.lim != null) L = L.slice(0, st.lim);
@@ -113,12 +114,13 @@ function demoBackend(db) {
   function report(from, to) {
     const inR = (t) => { const d = nbDate(t); return d >= from && d <= to; };
     const s = db.sales.filter((x) => !x.voided && inR(x.created_at)), v = db.sales.filter((x) => x.voided && inR(x.created_at));
-    const items = db.sale_items.filter((i) => s.some((x) => x.id == i.sale_id)), d = db.debt_payments.filter((x) => inR(x.created_at));
+    const items = db.sale_items.filter((i) => s.some((x) => x.id == i.sale_id)), d = db.debt_payments.filter((x) => inR(x.created_at)), lp = db.layaway_payments.filter((x) => inR(x.created_at));
     const e = db.expenses.filter((x) => x.spent_on >= from && x.spent_on <= to), pu = db.purchases.filter((x) => inR(x.created_at)), sp = db.supplier_payments.filter((x) => inR(x.created_at));
     const sum = (a, f) => r2(a.reduce((t, x) => t + +f(x), 0)), days = {}, staff = {}, top = {};
     s.forEach((x) => { const k = nbDate(x.created_at); days[k] = (days[k] || 0) + +x.total; staff[x.created_by] = staff[x.created_by] || { user: x.created_by, sales: 0, count: 0 }; staff[x.created_by].sales += +x.total; staff[x.created_by].count++; });
     items.filter((i) => +i.unit_price >= 0).forEach((i) => { const t = (top[i.name] = top[i.name] || { name: i.name, qty: 0, revenue: 0, profit: 0 }); t.qty += +i.qty; t.revenue += i.qty * i.unit_price; t.profit += i.qty * (i.unit_price - i.unit_cost); });
-    return { from, to, sales_total: sum(s, (x) => x.total), sales_count: s.length, cash_sales: sum(s.filter((x) => x.method != 'mpesa'), (x) => x.paid), mpesa_sales: sum(s.filter((x) => x.method == 'mpesa'), (x) => x.paid),
+    return { from, to, sales_total: sum(s, (x) => x.total), sales_count: s.length, cash_sales: r2(sum(s.filter((x) => x.method != 'mpesa' && x.method != 'deposit'), (x) => x.paid) + sum(lp.filter((x) => x.method != 'mpesa'), (x) => x.amount)),
+      mpesa_sales: r2(sum(s.filter((x) => x.method == 'mpesa'), (x) => x.paid) + sum(lp.filter((x) => x.method == 'mpesa'), (x) => x.amount)),
       new_debt: sum(s, (x) => x.total - x.paid), debt_cash: sum(d.filter((x) => x.method != 'mpesa'), (x) => x.amount), debt_mpesa: sum(d.filter((x) => x.method == 'mpesa'), (x) => x.amount),
       expenses: sum(e, (x) => x.amount), expenses_cash: sum(e.filter((x) => x.paid_from == 'cash'), (x) => x.amount), purchases: sum(pu, (x) => x.total),
       supplier_paid: r2(sum(pu, (x) => x.paid) + sum(sp, (x) => x.amount)), supplier_cash: r2(sum(pu.filter((x) => x.paid_from == 'cash'), (x) => x.paid) + sum(sp.filter((x) => x.method == 'cash'), (x) => x.amount)),
@@ -138,6 +140,36 @@ function demoBackend(db) {
       }
       case 'apply_stocktake': { let changed = 0, vm = 0; a.p_counts.forEach((c) => { const p = db.products.find((x) => x.id == c.id); const d = c.qty - p.stock_qty; if (d) { changed++; if (d < 0) vm -= d * p.buy_price; p.stock_qty = c.qty; } }); return { data: [{ changed, value_missing: r2(vm), value_extra: 0 }], error: null }; }
       case 'void_sale': { const s = db.sales.find((x) => x.id == a.p_sale); s.voided = true; db.sale_items.filter((i) => i.sale_id == s.id).forEach((i) => { const p = db.products.find((x) => x.id == i.product_id); if (p) p.stock_qty = rq(+p.stock_qty + +i.qty); }); return { data: null, error: null }; }
+      case 'layaway_create': {
+        const its = a.p_items.map((i) => { const p = db.products.find((x) => x.id == i.product_id); return { product_id: p.id, name: p.name + (p.variant ? ' · ' + p.variant : ''), qty: +i.qty, unit_price: i.unit_price ?? p.sell_price, unit_cost: p.buy_price }; });
+        const tot = r2(its.reduce((t, i) => t + i.qty * i.unit_price, 0) - (+a.p_discount || 0));
+        if (!(a.p_deposit > 0) || a.p_deposit > tot) return { data: null, error: { message: `The deposit must be more than 0 and not more than ${tot}` } };
+        const id = uid(); db.layaways.push({ id, shop_id: DEMO_SHOP_ID, customer_id: a.p_customer, items: its, discount: +a.p_discount || 0, total: tot, status: 'open', created_at: new Date().toISOString() });
+        its.forEach((i) => { const p = db.products.find((x) => x.id == i.product_id); p.stock_qty = rq(p.stock_qty - i.qty); });
+        db.layaway_payments.push({ id: uid(), layaway_id: id, amount: +a.p_deposit, method: a.p_method || 'cash', created_at: new Date().toISOString() });
+        return { data: id, error: null };
+      }
+      case 'layaway_pay': {
+        const l = db.layaways.find((x) => x.id == a.p_layaway), bal = r2(l.total - db.layaway_payments.filter((p) => p.layaway_id == l.id).reduce((t, p) => t + p.amount, 0));
+        if (!(a.p_amount > 0) || a.p_amount > bal) return { data: null, error: { message: `Amount must be more than 0 and not more than the balance (${bal})` } };
+        db.layaway_payments.push({ id: uid(), layaway_id: l.id, amount: +a.p_amount, method: a.p_method || 'cash', created_at: new Date().toISOString() }); return { data: r2(bal - a.p_amount), error: null };
+      }
+      case 'layaway_collect': {
+        const l = db.layaways.find((x) => x.id == a.p_layaway), paid = db.layaway_payments.filter((p) => p.layaway_id == l.id).reduce((t, p) => t + p.amount, 0);
+        if (paid < l.total) return { data: null, error: { message: 'Not fully paid yet' } };
+        const sid = uid(); db.sales.push({ id: sid, shop_id: DEMO_SHOP_ID, customer_id: l.customer_id, total: l.total, paid: l.total, method: 'deposit', created_by: 'demo', created_at: new Date().toISOString(), voided: false });
+        l.items.forEach((i) => db.sale_items.push({ id: uid(), sale_id: sid, shop_id: DEMO_SHOP_ID, product_id: i.product_id, name: i.name, qty: i.qty, unit_price: i.unit_price, unit_cost: i.unit_cost }));
+        if (l.discount) db.sale_items.push({ id: uid(), sale_id: sid, shop_id: DEMO_SHOP_ID, product_id: null, name: 'Discount', qty: 1, unit_price: -l.discount, unit_cost: 0 });
+        l.status = 'collected'; l.sale_id = sid; return { data: sid, error: null };
+      }
+      case 'layaway_cancel': {
+        const l = db.layaways.find((x) => x.id == a.p_layaway), paid = r2(db.layaway_payments.filter((p) => p.layaway_id == l.id).reduce((t, p) => t + p.amount, 0));
+        l.items.forEach((i) => { const p = db.products.find((x) => x.id == i.product_id); if (p) p.stock_qty = rq(+p.stock_qty + i.qty); });
+        if (paid > 0 && a.p_refund) db.layaway_payments.push({ id: uid(), layaway_id: l.id, amount: -paid, method: 'cash', created_at: new Date().toISOString() });
+        else if (paid > 0) { const sid = uid(); db.sales.push({ id: sid, shop_id: DEMO_SHOP_ID, customer_id: l.customer_id, total: paid, paid, method: 'deposit', created_by: 'demo', created_at: new Date().toISOString(), voided: false });
+          db.sale_items.push({ id: uid(), sale_id: sid, shop_id: DEMO_SHOP_ID, product_id: null, name: 'Deposit kept (cancelled)', qty: 1, unit_price: paid, unit_cost: 0 }); }
+        l.status = 'cancelled'; return { data: null, error: null };
+      }
       case 'remove_staff': db.staff_invites = db.staff_invites.filter((i) => i.id != a.p_invite); return { data: null, error: null };
       case 'my_referrals': return { data: [{ signed_up: 2, rewarded: 1 }], error: null };
       case 'shop_team': return { data: [{ user_id: 'demo', email: 'you', role: 'owner' }, { user_id: 'demo-staff', email: 'mary@example.com', role: 'staff' }], error: null };

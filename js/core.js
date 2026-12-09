@@ -176,6 +176,7 @@ async function load(){const sid=S.shop.id;if(isSimple())S.per='today';
  S.products=p.data||[];S.customers=c.data||[];S.days=d.data||[];S.sales=sl.data||[];S.invites=si.data||[];
  if(S.role=='owner'&&!S.shop.is_branch){const {data:r}=await sb.rpc('my_referrals',{p_shop:sid});S.refs=r&&r[0]||{signed_up:0,rewarded:0}}
  if(S.role=='owner'){const {data:sp}=await sb.from('supplier_balances').select('*').eq('shop_id',sid).order('name');S.suppliers=sp||[]}else S.suppliers=[];
+ try{await loadLays()}catch(e){S.lays=S.lays||[]}
  try{await loadReport()}catch(e){if(!isNet(e))console.warn(e)}
  // Show sales still waiting to sync so the shop sees what it sold offline.
  const pend=queue().filter(x=>x.sale.shop_id==sid&&!S.sales.some(s=>s.id==x.sale.id));

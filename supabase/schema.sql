@@ -1265,3 +1265,190 @@ begin
   end if;
   return new;
 end $$;
+
+-- ================================ duka_10_deposits ================================
+-- duka_10_deposits: "lipa pole pole". A customer pays a deposit and the shop keeps the items aside (out of stock).
+-- Payments count as money in on the day they are received. When the customer collects, a normal sale is recorded
+-- (method 'deposit', fully paid) so sales and profit count then; that sale's money is not counted twice.
+-- If cancelled, the items go back to stock and the deposit is either refunded or kept (a kept deposit is income).
+alter table public.stock_movements drop constraint stock_movements_reason_check;
+alter table public.stock_movements add constraint stock_movements_reason_check
+  check (reason in ('restock','sale','adjustment','stocktake','import','layaway'));
+
+create table public.layaways (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  customer_id uuid not null references public.customers(id) on delete cascade,
+  items jsonb not null,            -- [{product_id, name, qty, unit_price, unit_cost}]
+  discount numeric not null default 0 check (discount >= 0),
+  total numeric not null check (total > 0),
+  status text not null default 'open' check (status in ('open','collected','cancelled')),
+  note text check (coalesce(length(note),0) <= 200),
+  sale_id uuid references public.sales(id) on delete set null,
+  created_at timestamptz not null default now(), created_by uuid default auth.uid(),
+  closed_at timestamptz, closed_by uuid
+);
+create index layaways_shop_status_idx on public.layaways (shop_id, status, created_at);
+create index layaways_customer_idx on public.layaways (customer_id);
+create table public.layaway_payments (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  layaway_id uuid not null references public.layaways(id) on delete cascade,
+  amount numeric not null check (amount <> 0),          -- negative = refund
+  method text not null default 'cash' check (method in ('cash','mpesa')),
+  mpesa_code text check (coalesce(length(mpesa_code),0) <= 30),
+  created_at timestamptz not null default now(), created_by uuid default auth.uid()
+);
+create index layaway_payments_layaway_idx on public.layaway_payments (layaway_id);
+create index layaway_payments_shop_created_idx on public.layaway_payments (shop_id, created_at);
+alter table public.layaways enable row level security;
+alter table public.layaway_payments enable row level security;
+create policy "layaways read" on public.layaways for select using (private.is_shop_member(shop_id));
+create policy "layaway_payments read" on public.layaway_payments for select using (private.is_shop_member(shop_id));
+grant select on public.layaways, public.layaway_payments to authenticated;
+
+-- Checks shared by the deposit functions: a member of an active shop.
+create function private.layaway_guard(p_shop uuid) returns void
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not private.is_shop_member(p_shop) then raise exception 'Not allowed'; end if;
+  if not private.shop_active(p_shop) then raise exception 'Subscription ended'; end if;
+end $$;
+create function private.layaway_paid(p_id uuid) returns numeric
+language sql stable security definer set search_path = public as $$
+  select coalesce(sum(amount), 0) from layaway_payments where layaway_id = p_id;
+$$;
+
+create function public.layaway_create(p_shop uuid, p_customer uuid, p_items jsonb, p_deposit numeric,
+  p_method text default 'cash', p_mpesa_code text default null, p_discount numeric default 0, p_note text default null)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare it jsonb; pr products%rowtype; items jsonb := '[]'; sub numeric := 0; tot numeric; lid uuid; q numeric; up numeric;
+begin
+  perform private.layaway_guard(p_shop);
+  if not exists (select 1 from customers where id = p_customer and shop_id = p_shop) then raise exception 'Choose a customer of this shop'; end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 or jsonb_array_length(p_items) > 100 then raise exception 'Add items first'; end if;
+  if coalesce(p_method,'cash') not in ('cash','mpesa') then raise exception 'Pay by cash or M-Pesa'; end if;
+  for it in select * from jsonb_array_elements(p_items) loop
+    select * into pr from products where id = (it->>'product_id')::uuid and shop_id = p_shop;
+    if not found then raise exception 'Product does not belong to this shop'; end if;
+    q := (it->>'qty')::numeric; up := coalesce((it->>'unit_price')::numeric, pr.sell_price);
+    if q is null or q <= 0 then raise exception 'Quantity must be greater than zero'; end if;
+    if up < 0 then raise exception 'Price cannot be negative'; end if;
+    if up < pr.sell_price and not private.staff_can(p_shop, 'discount') then raise exception 'You are not allowed to change prices. Ask the shop owner.'; end if;
+    items := items || jsonb_build_object('product_id', pr.id, 'name', pr.name || coalesce(' · ' || pr.variant, ''), 'qty', q, 'unit_price', up, 'unit_cost', pr.buy_price);
+    sub := sub + q * up;
+  end loop;
+  if coalesce(p_discount,0) < 0 or coalesce(p_discount,0) > sub then raise exception 'The discount is more than the total'; end if;
+  if coalesce(p_discount,0) > 0 and not private.staff_can(p_shop, 'discount') then raise exception 'You are not allowed to give discounts. Ask the shop owner.'; end if;
+  tot := round(sub - coalesce(p_discount,0), 2);
+  if tot <= 0 then raise exception 'The total must be more than zero'; end if;
+  if p_deposit is null or p_deposit <= 0 or p_deposit > tot then raise exception 'The deposit must be more than 0 and not more than %', tot; end if;
+  insert into layaways (shop_id, customer_id, items, discount, total, note)
+    values (p_shop, p_customer, items, coalesce(p_discount,0), tot, nullif(trim(p_note),'')) returning id into lid;
+  for it in select * from jsonb_array_elements(items) loop
+    update products set stock_qty = stock_qty - (it->>'qty')::numeric where id = (it->>'product_id')::uuid;
+    insert into stock_movements (shop_id, product_id, change, reason) values (p_shop, (it->>'product_id')::uuid, -(it->>'qty')::numeric, 'layaway');
+  end loop;
+  insert into layaway_payments (shop_id, layaway_id, amount, method, mpesa_code) values (p_shop, lid, p_deposit, coalesce(p_method,'cash'), nullif(upper(trim(p_mpesa_code)),''));
+  return lid;
+end $$;
+
+create function public.layaway_pay(p_layaway uuid, p_amount numeric, p_method text default 'cash', p_mpesa_code text default null)
+returns numeric language plpgsql security definer set search_path = public as $$
+declare l layaways%rowtype; bal numeric;
+begin
+  select * into l from layaways where id = p_layaway for update;
+  if not found then raise exception 'Not found'; end if;
+  perform private.layaway_guard(l.shop_id);
+  if l.status <> 'open' then raise exception 'This deposit is already closed'; end if;
+  if coalesce(p_method,'cash') not in ('cash','mpesa') then raise exception 'Pay by cash or M-Pesa'; end if;
+  bal := l.total - private.layaway_paid(l.id);
+  if p_amount is null or p_amount <= 0 or p_amount > bal then raise exception 'Amount must be more than 0 and not more than the balance (%)', bal; end if;
+  insert into layaway_payments (shop_id, layaway_id, amount, method, mpesa_code) values (l.shop_id, l.id, p_amount, coalesce(p_method,'cash'), nullif(upper(trim(p_mpesa_code)),''));
+  return bal - p_amount;
+end $$;
+
+-- Customer collects: items leave the shelf for good, recorded as a fully paid sale.
+create function public.layaway_collect(p_layaway uuid) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare l layaways%rowtype; sid uuid := gen_random_uuid(); it jsonb;
+begin
+  select * into l from layaways where id = p_layaway for update;
+  if not found then raise exception 'Not found'; end if;
+  perform private.layaway_guard(l.shop_id);
+  if l.status <> 'open' then raise exception 'This deposit is already closed'; end if;
+  if private.layaway_paid(l.id) < l.total then raise exception 'Not fully paid yet'; end if;
+  -- Put the kept-aside items back so the sale takes them out again (keeps the stock history clear).
+  for it in select * from jsonb_array_elements(l.items) loop
+    update products set stock_qty = stock_qty + (it->>'qty')::numeric where id = (it->>'product_id')::uuid and shop_id = l.shop_id;
+    insert into stock_movements (shop_id, product_id, change, reason)
+      select l.shop_id, id, (it->>'qty')::numeric, 'layaway' from products where id = (it->>'product_id')::uuid and shop_id = l.shop_id;
+  end loop;
+  insert into sales (id, shop_id, customer_id, total, paid, method, created_by) values (sid, l.shop_id, l.customer_id, l.total, l.total, 'deposit', auth.uid());
+  insert into sale_items (sale_id, shop_id, product_id, name, qty, unit_price, unit_cost)
+    select sid, l.shop_id, p.id, x->>'name', (x->>'qty')::numeric, (x->>'unit_price')::numeric, coalesce((x->>'unit_cost')::numeric, 0)
+    from jsonb_array_elements(l.items) x left join products p on p.id = (x->>'product_id')::uuid and p.shop_id = l.shop_id;
+  if l.discount > 0 then
+    insert into sale_items (sale_id, shop_id, product_id, name, qty, unit_price, unit_cost) values (sid, l.shop_id, null, 'Discount', 1, -l.discount, 0);
+  end if;
+  update layaways set status = 'collected', sale_id = sid, closed_at = now(), closed_by = auth.uid() where id = l.id;
+  return sid;
+end $$;
+
+-- Customer will not take the items: back to stock; the money is refunded, or kept (recorded as income).
+create function public.layaway_cancel(p_layaway uuid, p_refund boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare l layaways%rowtype; it jsonb; paid numeric; sid uuid;
+begin
+  select * into l from layaways where id = p_layaway for update;
+  if not found then raise exception 'Not found'; end if;
+  perform private.layaway_guard(l.shop_id);
+  if not private.staff_can(l.shop_id, 'void') then raise exception 'You are not allowed to cancel. Ask the shop owner.'; end if;
+  if l.status <> 'open' then raise exception 'This deposit is already closed'; end if;
+  for it in select * from jsonb_array_elements(l.items) loop
+    update products set stock_qty = stock_qty + (it->>'qty')::numeric where id = (it->>'product_id')::uuid and shop_id = l.shop_id;
+    insert into stock_movements (shop_id, product_id, change, reason)
+      select l.shop_id, id, (it->>'qty')::numeric, 'layaway' from products where id = (it->>'product_id')::uuid and shop_id = l.shop_id;
+  end loop;
+  paid := private.layaway_paid(l.id);
+  if paid > 0 and p_refund then
+    insert into layaway_payments (shop_id, layaway_id, amount, method) values (l.shop_id, l.id, -paid, 'cash');
+  elsif paid > 0 then
+    sid := gen_random_uuid();
+    insert into sales (id, shop_id, customer_id, total, paid, method, created_by) values (sid, l.shop_id, l.customer_id, paid, paid, 'deposit', auth.uid());
+    insert into sale_items (sale_id, shop_id, product_id, name, qty, unit_price, unit_cost) values (sid, l.shop_id, null, 'Deposit kept (cancelled)', 1, paid, 0);
+  end if;
+  update layaways set status = 'cancelled', sale_id = sid, closed_at = now(), closed_by = auth.uid() where id = l.id;
+end $$;
+
+revoke all on function private.layaway_guard(uuid), private.layaway_paid(uuid) from public;
+revoke all on function public.layaway_create(uuid,uuid,jsonb,numeric,text,text,numeric,text), public.layaway_pay(uuid,numeric,text,text),
+  public.layaway_collect(uuid), public.layaway_cancel(uuid,boolean) from public, anon;
+grant execute on function public.layaway_create(uuid,uuid,jsonb,numeric,text,text,numeric,text), public.layaway_pay(uuid,numeric,text,text),
+  public.layaway_collect(uuid), public.layaway_cancel(uuid,boolean) to authenticated;
+
+-- Reports: deposit payments are money in on the day received; the collect sale (method 'deposit') is not counted again.
+do $$
+declare def text := pg_get_functiondef('public.shop_report(uuid,date,date)'::regprocedure); n text;
+begin
+  n := replace(def, $a$       sp as (select * from supplier_payments where shop_id = p_shop and (created_at at time zone 'Africa/Nairobi')::date between p_from and p_to)$a$,
+    $b$       sp as (select * from supplier_payments where shop_id = p_shop and (created_at at time zone 'Africa/Nairobi')::date between p_from and p_to),
+       lp as (select * from layaway_payments where shop_id = p_shop and (created_at at time zone 'Africa/Nairobi')::date between p_from and p_to)$b$);
+  n := replace(n, $a$'cash_sales', coalesce((select sum(paid) from s where method <> 'mpesa'), 0),$a$,
+    $b$'cash_sales', coalesce((select sum(paid) from s where method not in ('mpesa','deposit')), 0) + coalesce((select sum(amount) from lp where method <> 'mpesa'), 0),$b$);
+  n := replace(n, $a$'mpesa_sales', coalesce((select sum(paid) from s where method = 'mpesa'), 0),$a$,
+    $b$'mpesa_sales', coalesce((select sum(paid) from s where method = 'mpesa'), 0) + coalesce((select sum(amount) from lp where method = 'mpesa'), 0),$b$);
+  if n = def or position('lp as' in n) = 0 or position('''deposit''' in n) = 0 then raise exception 'shop_report changed; update by hand'; end if;
+  execute n;
+end $$;
+
+-- A collected deposit's sale cannot be voided (its money came in as deposit payments).
+do $$
+declare def text := pg_get_functiondef('public.void_sale(uuid)'::regprocedure); n text;
+begin
+  n := replace(def, $a$if v.voided then raise exception 'Already voided'; end if;$a$,
+    $b$if v.voided then raise exception 'Already voided'; end if;
+  if v.method = 'deposit' then raise exception 'This sale came from a deposit and cannot be voided.'; end if;$b$);
+  if n = def then raise exception 'void_sale changed; update by hand'; end if;
+  execute n;
+end $$;

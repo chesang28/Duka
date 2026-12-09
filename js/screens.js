@@ -8,7 +8,7 @@ const VIEWS={
   ${cats().length?`<select onchange="S.sc=this.value;$('#stl').innerHTML=stockList()"><option value="">All categories</option>${cats().map(c=>`<option ${S.sc==c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}</div>`}`:''}
   <div id="stl">${stockList()}</div>`,
  debts:()=>{if(S.role=='owner'&&S.dmode=='sup'&&!isSimple())return debtSwitch()+supplierView();const d=S.customers.filter(c=>+c.balance>0),tot=d.reduce((a,c)=>a+ +c.balance,0),od=d.filter(c=>ageDays(c)>30),odv=od.reduce((a,c)=>a+ +c.balance,0),all=S.df=='all';
-  return`${debtSwitch()}<div class="tools"><button class="p" onclick="customerForm()">+ Add customer</button></div>
+  return`${debtSwitch()}<div class="tools"><button class="p" onclick="customerForm()">+ Add customer</button></div>${laysSection()}
   <div class="g"><div class="card">Total owed<b>${kes(r2(tot))}</b><small>${d.length} customer(s)</small></div><div class="card">Over 30 days<b class="${odv?'low':''}">${kes(r2(odv))}</b><small>${od.length} customer(s)</small></div></div>
   <div class="m"><button class="${all?'':'on'}" onclick="S.df='owe';render()">Who owes you</button><button class="${all?'on':''}" onclick="S.df='all';render()">All customers</button></div>
   ${S.customers.length?`<input placeholder="Search customers" value="${esc(S.dq||'')}" oninput="S.dq=this.value;$('#dl').innerHTML=debtList()">`:''}<div id="dl">${debtList()}</div>`},
@@ -56,10 +56,10 @@ function cartView(){const e=Object.entries(S.cart);if(!e.length){S.disc=null;ret
   <div class="qb"><button class="s" onclick="dec('${id}')">−</button><button class="s" onclick="add('${id}',true)">+</button><button class="s" onclick="setQty('${id}')">Qty</button>${can('discount')?`<button class="s" onclick="setPrice('${id}')">Price</button>`:''}</div></div>`}).join('')}
  ${d?`<div class="row disc"><div>🏷 Discount${S.disc.p!=null?' '+fq(S.disc.p)+'%':''}<small>Before discount ${kes(subtotal())}</small></div><b>−${kes(d)}</b><button class="s" onclick="setDiscount()">Edit</button><button class="s" onclick="S.disc=null;cartChanged()">✕</button></div>`
   :can('discount')?`<button class="s discb" onclick="setDiscount()">🏷 Give a discount</button>`:''}
- <div class="m">${['cash','mpesa',...(can('credit')?['debt']:[])].map(m=>`<button class="${S.method==m?'on':''}" onclick="S.method='${m}';cartChanged()">${{cash:'💵',mpesa:'📱',debt:'📒'}[m]} ${m=='mpesa'?'M-Pesa':m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
- ${S.method=='debt'?`<select onchange="if(this.value=='__new'){this.value='';customerForm(null,id=>{S.cust=id;render()})}else{S.cust=this.value;cartChanged()}"><option value="">Choose customer</option><option value="__new">+ New customer</option>${activeCustomers().map(c=>`<option value="${c.customer_id}" ${S.cust==c.customer_id?'selected':''}>${esc(c.name)}${+c.balance>0?' · owes '+kes(c.balance):''}</option>`).join('')}</select>${custLine()}`:''}
+ <div class="m">${['cash','mpesa',...(can('credit')?['debt']:[]),'deposit'].map(m=>`<button class="${S.method==m?'on':''}" onclick="S.method='${m}';cartChanged()">${{cash:'💵',mpesa:'📱',debt:'📒',deposit:'🧾'}[m]} ${m=='mpesa'?'M-Pesa':m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
+ ${S.method=='debt'||S.method=='deposit'?`<select onchange="if(this.value=='__new'){this.value='';customerForm(null,id=>{S.cust=id;render()})}else{S.cust=this.value;cartChanged()}"><option value="">Choose customer</option><option value="__new">+ New customer</option>${activeCustomers().map(c=>`<option value="${c.customer_id}" ${S.cust==c.customer_id?'selected':''}>${esc(c.name)}${+c.balance>0?' · owes '+kes(c.balance):''}</option>`).join('')}</select>${S.method=='debt'?custLine():depositBox()}`:''}
  ${S.method=='cash'?`<div class="g"><input id="given" type="number" inputmode="numeric" placeholder="Customer gave (optional)" value="${S.given||''}" oninput="S.given=this.value;$('#chg').innerHTML=changeText()"><div class="card" id="chg" style="padding:10px 12px">${changeText()}</div></div>`:''}
- <button class="p sellbtn" style="width:100%" onclick="checkout()">Sell · ${kes(t)}</button><div class="cspace"></div>`}
+ <button class="p sellbtn" style="width:100%" onclick="checkout()">${S.method=='deposit'?'🧾 Keep aside':'Sell'} · ${kes(t)}</button><div class="cspace"></div>`}
 function changeText(){const g=+S.given,t=total();if(!g)return'<small>Change</small>';
  return g<t?`<small class="low">Short by ${kes(r2(t-g))}</small>`:`<small>Change</small><b style="font-size:18px">${kes(r2(g-t))}</b>`}
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;d.setAttribute('data-nt','');document.body.appendChild(d);setTimeout(()=>d.remove(),1100)}
@@ -74,7 +74,7 @@ function byMoney(id){const p=S.products.find(x=>x.id==id),pr=price(p);if(!(pr>0)
  const a=parseFloat(prompt(`How much money? (KES)\n${p.name}: ${kes(pr)} per ${p.unit}`,''));if(!(a>0))return;
  S.cart[id]=rq(a/pr);cartChanged()}
 function clearCart(){if(Object.keys(S.cart).length>1&&!confirm('Clear the cart?'))return;S.cart={};S.pr={};S.disc=null;S.given='';cartChanged()}
-async function checkout(){
+async function checkout(){if(S.method=='deposit')return depositCheckout();
  const items=Object.entries(S.cart).map(([id,q])=>({p:S.products.find(x=>x.id==id),q}));
  const over=items.filter(({p,q})=>q>p.stock_qty);if(over.length&&!confirm('Not enough stock: '+over.map(({p})=>p.name+' ('+p.stock_qty+' left)').join(', ')+'. Sell anyway?'))return;
  if(S.method=='debt'&&!can('credit'))S.method='cash';
@@ -102,7 +102,7 @@ function receiptLines(s){const c=s.customer_id&&S.customers.find(x=>x.customer_i
  return{c,no:String(s.id).slice(0,8).toUpperCase(),when:d.toLocaleString('en-KE',{timeZone:'Africa/Nairobi',dateStyle:'medium',timeStyle:'short'}),items:s.sale_items||[]}}
 function receiptText(s){const r=receiptLines(s),L=[S.shop.name,S.shop.kra_pin?'KRA PIN: '+S.shop.kra_pin:'',r.when+' · Receipt '+r.no,'----'];
  r.items.forEach(i=>L.push(+i.unit_price<0?`${i.name}: -${kes(-i.qty*i.unit_price)}`:`${i.name} x${+i.qty} @ ${kes(i.unit_price)} = ${kes(i.qty*i.unit_price)}`));
- L.push('----','TOTAL: '+kes(s.total),'Paid: '+kes(s.paid)+' ('+(s.method=='mpesa'?'M-Pesa':s.method)+')');
+ L.push('----','TOTAL: '+kes(s.total),'Paid: '+kes(s.paid)+' ('+(s.method=='mpesa'?'M-Pesa':s.method=='deposit'?'deposit, paid over time':s.method)+')');
  if(+s.total>+s.paid)L.push('Balance: '+kes(s.total-s.paid));if(s.mpesa_code)L.push('M-Pesa: '+s.mpesa_code);if(s.voided)L.push('*** VOIDED ***');
  if(payLine())L.push('',payLine());L.push('',footer());return L.filter((x,i)=>x!==''||i>3).join('\n')}
 function showReceipt(s){const r=receiptLines(s),ph=r.c&&r.c.phone?(r.c.phone.replace(/\D/g,'').replace(/^0/,'254')):'';
@@ -111,7 +111,7 @@ function showReceipt(s){const r=receiptLines(s),ph=r.c&&r.c.phone?(r.c.phone.rep
  <div class="rc" id="rcpt" data-nt><h4>${esc(S.shop.name)}</h4>${S.shop.phone?`<div class="c">${esc(S.shop.phone)}</div>`:''}${S.shop.kra_pin?`<div class="c">KRA PIN: ${esc(S.shop.kra_pin)}</div>`:''}
  <div class="c">${esc(r.when)} · No. ${esc(r.no)}</div><hr>
  ${r.items.map(i=>+i.unit_price<0?`<div class="l"><span>${esc(i.name)}</span><span>−${kes(-i.qty*i.unit_price)}</span></div>`:`<div>${esc(i.name)}</div><div class="l"><span>${+i.qty} × ${kes(i.unit_price)}</span><span>${kes(i.qty*i.unit_price)}</span></div>`).join('')}<hr>
- <div class="l t"><span>TOTAL</span><span>${kes(s.total)}</span></div><div class="l"><span>Paid (${s.method=='mpesa'?'M-Pesa':esc(s.method)})</span><span>${kes(s.paid)}</span></div>
+ <div class="l t"><span>TOTAL</span><span>${kes(s.total)}</span></div><div class="l"><span>Paid (${s.method=='mpesa'?'M-Pesa':s.method=='deposit'?'deposit, paid over time':esc(s.method)})</span><span>${kes(s.paid)}</span></div>
  ${+s.total>+s.paid?`<div class="l"><span>Balance</span><span>${kes(s.total-s.paid)}</span></div>`:''}${s.mpesa_code?`<div class="l"><span>M-Pesa code</span><span>${esc(s.mpesa_code)}</span></div>`:''}
  ${r.c?`<div class="l"><span>Customer</span><span>${esc(r.c.name)}</span></div>`:''}${s.voided?'<div class="c t">*** VOIDED ***</div>':''}<hr>${payLine()?`<div class="c">${esc(payLine())}</div>`:''}<div class="c">${esc(footer())}</div></div>
  <div class="m"><button onclick="window.print()">🖨 Print</button><a style="flex:1" href="https://wa.me/${ph}?text=${encodeURIComponent(receiptText(s))}" target="_blank" rel="noopener"><button style="width:100%">WhatsApp</button></a><button class="p" onclick="closeEdit()">Close</button></div></div></div>`)}
