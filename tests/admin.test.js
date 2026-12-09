@@ -24,6 +24,7 @@ const R=[];const check=(n,ok,x='')=>R.push(`${ok?'PASS':'FAIL'}  ${n}${x?'  ('+x
    case'admin_set_setting':if(a.p_key=='announcement')db.settings.announcement={...a.p_value,id:123};else db.settings[a.p_key]=a.p_value;return{data:null,error:null}}return{data:[],error:null}};
   S.uid='admin';S.admin=true;S.shop=null;return loadAdmin()});
  let m=await page.locator('main').innerText();
+ check('admin shows the app version',/Duka v\d+/.test(await page.locator('.ahd').innerText()));
  const chips=await page.locator('.per').nth(1).innerText();check('filters with counts (expired shop not counted as not-selling)',/Ending in 7 days\s*1\b/.test(chips)&&/Expired\s*1\b/.test(chips)&&/Not selling 7\+ days\s*1\b/.test(chips)&&/Delete requests\s*1\b/.test(chips),chips.replace(/\n/g,' '));
  await page.click('.afil button:has-text("Ending in 7 days")');m=await page.locator('#al').innerText();check('expiring filter',/Mama Mboga/.test(m)&&/Ends in 3 day/.test(m)&&!/Kiprop/.test(m));
  const wa=await page.locator('#al a').first().getAttribute('href');check('WhatsApp renewal message',/ends on/.test(decodeURIComponent(wa))&&/0701 252 785|0701%20252%20785|701/.test(decodeURIComponent(wa)),decodeURIComponent(wa).split('text=')[1].slice(0,80));

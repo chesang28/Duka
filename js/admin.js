@@ -17,7 +17,7 @@ VIEWS.admin=()=>{const td=today(),main=S.adm.filter(s=>!s.parent_id),live=main.f
  const mo=td.slice(0,7),thisMonth=+(S.rev.find(r=>r.month==mo)||{}).amount||0,prev=S.rev.find(r=>r.month<mo),T=S.adt||'shops';
  const C=k=>S.adm.filter(s=>shopStatus(s)[k]).length,todo=[['expiring','⏳',C('expiring'),'ending this week'],['expired','⛔',C('expired'),'expired'],['del','🗑',C('del'),'delete request(s)']].filter(x=>x[2]);
  const monthName=new Date(td+'T12:00:00').toLocaleDateString('en-KE',{month:'long'});
- return`<div class="ahd"><div><h2>Admin</h2><small>${esc(new Date().toLocaleDateString('en-KE',{weekday:'long',day:'numeric',month:'long'}))}</small></div><button class="s" onclick="loadAdmin()" title="Refresh">↻</button></div>
+ return`<div class="ahd"><div><h2>Admin</h2><small>${esc(new Date().toLocaleDateString('en-KE',{weekday:'long',day:'numeric',month:'long'}))} · <span class="aver">Duka ${esc(APP_VERSION)}</span></small></div><button class="s" onclick="loadAdmin()" title="Refresh">↻</button></div>
  <div class="card ahero"><span>Collected in ${esc(monthName)}</span><b>${kes(thisMonth)}</b>
   <small>${prev?`${esc(prev.month)}: ${kes(prev.amount)}`:'First month of payments'} · Monthly value of active plans <b class="sm">${kes(mrr)}</b></small></div>
  <div class="ast">
