@@ -174,6 +174,7 @@
   };
   const RX = [
     [/^Sell · (.+)$/, 'Uza · $1'],
+    [/^🧾 Keep aside · (.+)$/, '🧾 Weka kando · $1'],
     [/^(-?[\d.,]+) (.+) left$/, '$1 $2 zimebaki'],
     [/^Who owes you \((.+)\)$/, 'Wanaokudai ($1)'],
     [/^All customers \((\d+)\)$/, 'Wateja wote ($1)'],
@@ -220,6 +221,8 @@
   ];
   let lang = 'en';
   try { lang = localStorage.getItem('lang') || 'en'; } catch (e) { /* private mode */ }
+  // A link like ?lang=sw (from the Kiswahili website or a flyer) picks the language and remembers it.
+  try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'sw' || q === 'en') { lang = q; localStorage.setItem('lang', q); } } catch (e) { /* ignore */ }
   window.LANG = lang === 'sw' ? 'sw' : 'en';
   document.documentElement.lang = window.LANG;
 

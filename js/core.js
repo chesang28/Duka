@@ -213,7 +213,7 @@ async function editKra(){const v=prompt('KRA PIN (e.g. P051234567X). Leave empty
  S.shop.kra_pin=pin||null;const m=S.members.find(x=>x.shops.id==S.shop.id);if(m)m.shops.kra_pin=S.shop.kra_pin;saveCache();render()}
 function referralCard(){if(S.role!='owner'||S.shop.is_branch||!S.shop.referral_code)return'';const code=S.shop.referral_code,r=S.refs||{};
  const link=location.origin+location.pathname+'?ref='+code;
- const msg=encodeURIComponent(`I use Duka to track sales, stock and debts in my shop. Try it free for 30 days: ${link} (code ${code})`);
+ const msg=encodeURIComponent(LANG=='sw'?`Ninatumia Duka kurekodi mauzo, stock na madeni ya duka langu. Jaribu bure kwa siku 30: ${link}&lang=sw (code ${code})`:`I use Duka to track sales, stock and debts in my shop. Try it free for 30 days: ${link} (code ${code})`);
  return`<h3>Invite a shop, get a free month</h3><div class="card"><span class="pn">Your code: ${esc(code)}</span><small>When a shop you invite pays for the first time, you get 1 month free. ${r.signed_up||0} joined · ${r.rewarded||0} free month(s) earned.</small>
  <p><a href="https://wa.me/?text=${msg}" target="_blank" rel="noopener"><button class="s">Share on WhatsApp</button></a></p></div>`}
 
