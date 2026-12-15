@@ -1,6 +1,6 @@
 // Offline support: keeps the app itself on the phone. Shop data and the offline sales
 // queue live in the page (localStorage); this worker never caches Supabase API calls.
-const VERSION = 'duka-v32';
+const VERSION = 'duka-v33';
 const SHELL = [
   './', 'index.html', 'i18n.js', 'manifest.webmanifest',
   'js/core.js', 'js/errors.js', 'js/screens.js', 'js/shop.js', 'js/export.js', 'js/admin.js', 'js/stock-tools.js', 'js/reports.js', 'js/wow.js', 'js/more.js', 'js/deposits.js',
@@ -29,7 +29,7 @@ self.addEventListener('fetch', (e) => {
   // Pages: try the network first so updates arrive, fall back to the saved copy.
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req)
-      .then((res) => { const copy = res.clone(); caches.open(VERSION).then((c) => c.put('./', copy)); return res; })
+      .then((res) => { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); return res; })
       .catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('./'))));
     return;
   }

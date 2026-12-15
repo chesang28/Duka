@@ -6,9 +6,9 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'no
 
 const SKIP = /^(tests|supabase|cloudflare|dist)\/|\.md$|^package|^vercel\.json$|^wrangler\.jsonc$|^\./;
 const TYPES = { html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8',
-  json:'application/json', webmanifest:'application/manifest+json', svg:'image/svg+xml', txt:'text/plain; charset=utf-8',
+  json:'application/json', xml:'application/xml; charset=utf-8', webmanifest:'application/manifest+json', svg:'image/svg+xml', txt:'text/plain; charset=utf-8',
   png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', ico:'image/x-icon', woff2:'font/woff2' };
-const TEXT = new Set(['html','js','css','json','webmanifest','svg','txt']);
+const TEXT = new Set(['html','js','css','json','webmanifest','svg','txt','xml']);
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/f', { recursive: true });
@@ -38,6 +38,8 @@ export default{async fetch(req){
   const h=new Headers({'content-type':e[0]});
   for(const[s,pre,hs]of R)if(pre?p.startsWith(s):p===s)for(const[k,val]of hs)h.set(k,val);
   if(!h.has('cache-control'))h.set('cache-control','public, max-age=0, must-revalidate');
+  // Only the real domain should appear in Google; the workers.dev address is a backup.
+  if(url.hostname.endsWith('.workers.dev'))h.set('x-robots-tag','noindex');
   if(req.method==='HEAD')return new Response(null,{headers:h});
   if(req.method!=='GET')return new Response('Method not allowed',{status:405,headers:{allow:'GET, HEAD'}});
   return new Response(e[1],{headers:h});
