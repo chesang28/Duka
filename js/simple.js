@@ -42,6 +42,7 @@ const HELP = [
   ['How do I send a receipt?', 'After every sale a receipt appears with a WhatsApp button. For older sales, go to Today, Recent sales, and tap Receipt.', 'Go to Today', "go('today')"],
   ['I made a mistake on a sale.', 'Go to Today, Recent sales, and tap Void on that sale. The stock goes back. Then sell again correctly.', 'Go to Today', "go('today')"],
   ['How do I add a staff member?', 'Owners: in More, under Staff, type their phone number or email and tap Add staff. They create their own account with that phone number or email.', '', ''],
+  ['I forgot my password.', 'On the login screen, type your phone number and tap Forgot password. Enter your recovery code and a new password. Staff: ask the owner to tap New password next to your name in More, Staff.', '', ''],
   ['Does it work without internet?', 'Yes. Keep selling; sales are saved on the phone and sent when the network comes back.', '', ''],
   ['How do I pay for Duka?', 'In More, tap Renew / upgrade, choose a plan and follow the M-Pesa steps.', 'See plans', 'showPlans()'],
 ];

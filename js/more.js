@@ -21,6 +21,7 @@ function morePages() {
   if (referralCard()) P.push({ k: 'invite', i: '🎁', t: 'Invite and earn', s: `${r.signed_up || 0} joined · ${r.rewarded || 0} free month(s)`, b: () => stripH3(referralCard()) });
   if (main) P.push({ k: 'paid', i: '💳', t: 'Duka payments', s: 'What you have paid', f: 'payHistory()' });
   P.push({ k: 'pw', i: '🔑', t: 'Password', s: 'Change your password', f: 'pwForm()' });
+  if (own) P.push({ k: 'rc', i: '🛟', t: 'Recovery code', s: S.rcDate ? 'Saved ' + String(S.rcDate).slice(0, 10) : 'Not made yet', f: 'newRecovery()' });
   P.push({ k: 'help', i: '❓', t: 'How do I…?', s: 'Quick answers', b: () => stripH3(helpSection()) });
   P.push({ k: 'wa', i: '💬', t: 'WhatsApp us', s: PAY_TO, f: `window.open('https://wa.me/${SUPPORT_PHONE}','_blank')` });
   if (main) P.push({ k: 'delete', i: '🗑', t: 'Delete my shop', hidden: true, b: deleteZone });
@@ -52,7 +53,8 @@ VIEWS.more = () => {
   const P = morePages(), p = S.mp && P.find((x) => x.k == S.mp && x.b);
   if (p) return `<div class="mph"><button class="s" onclick="moreOpen(null)">‹ Back</button><h2>${p.i} <span>${p.t}</span></h2></div>${p.b()}`;
   const main = S.role == 'owner' && !S.shop.is_branch;
-  return `${S.members && S.members.length > 1 ? shopSwitcher() : ''}${profileCard()}${quickSwitches()}
+  const rcNudge = S.role == 'owner' && !S.demo && S.rcDate === null ? `<div class="card ob rcn"><span class="pn">🛟 Make your recovery code</span><small>If you forget your password, this code lets you reset it yourself, free. It takes 10 seconds.</small><button class="p" onclick="newRecovery()">Make my code</button></div>` : '';
+  return `${S.members && S.members.length > 1 ? shopSwitcher() : ''}${profileCard()}${rcNudge}${quickSwitches()}
   <div class="mt">${P.filter((x) => !x.hidden).map((x) => `<button class="tile" onclick="${x.f || `moreOpen('${x.k}')`}"><i>${x.i}</i><b>${x.t}</b><small>${esc(x.s)}</small></button>`).join('')}</div>
   <p><button style="width:100%" onclick="logout()">Log out</button></p><p class="lb ver">Duka ${APP_VERSION}</p>
   ${main ? `<p><button class="lnk" onclick="moreOpen('delete')">Delete my shop</button></p>` : ''}`;

@@ -1452,3 +1452,90 @@ begin
   if n = def then raise exception 'void_sale changed; update by hand'; end if;
   execute n;
 end $$;
+
+-- ===== duka_11: recovery codes + owner staff password reset =====
+-- duka_11_recovery: free self-service password recovery (no SMS) and owner resets staff passwords.
+-- Recovery codes: only a SHA-256 hash is stored; a code works once; 5 wrong tries lock it for 24 hours.
+create table private.recovery_codes (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  code_hash text not null,
+  created_at timestamptz not null default now(),
+  fails int not null default 0,
+  locked_until timestamptz
+);
+alter table private.recovery_codes enable row level security;
+
+create function public.svc_recovery_set(p_user uuid, p_hash text) returns void
+language sql security definer set search_path = public, private as $$
+  insert into private.recovery_codes (user_id, code_hash) values (p_user, p_hash)
+  on conflict (user_id) do update set code_hash = excluded.code_hash, created_at = now(), fails = 0, locked_until = null;
+$$;
+
+-- Returns 'ok' (and deletes the code), 'bad', 'locked' or 'none'.
+create function public.svc_recovery_use(p_user uuid, p_hash text) returns text
+language plpgsql security definer set search_path = public, private as $$
+declare r private.recovery_codes;
+begin
+  select * into r from private.recovery_codes where user_id = p_user for update;
+  if not found then return 'none'; end if;
+  if r.locked_until is not null and r.locked_until > now() then return 'locked'; end if;
+  if r.code_hash = p_hash then
+    delete from private.recovery_codes where user_id = p_user;
+    return 'ok';
+  end if;
+  update private.recovery_codes
+     set fails = case when r.fails + 1 >= 5 then 0 else r.fails + 1 end,
+         locked_until = case when r.fails + 1 >= 5 then now() + interval '24 hours' else null end
+   where user_id = p_user;
+  return 'bad';
+end $$;
+
+-- The staff member an owner may reset: an active invite in a shop the caller owns,
+-- whose account owns no shop and is not a Duka admin (so no one can take over another owner's account).
+create function public.svc_staff_reset_target(p_owner uuid, p_invite uuid) returns uuid
+language sql security definer set search_path = public, private as $$
+  select i.user_id from public.staff_invites i
+  join public.shop_members o on o.shop_id = i.shop_id and o.user_id = p_owner and o.role = 'owner'
+  where i.id = p_invite and i.user_id is not null and i.user_id <> p_owner
+    and not exists (select 1 from public.shop_members m where m.user_id = i.user_id and m.role = 'owner')
+    and not exists (select 1 from private.admins a where a.user_id = i.user_id)
+  limit 1;
+$$;
+
+revoke all on function public.svc_recovery_set(uuid, text) from public, anon, authenticated;
+revoke all on function public.svc_recovery_use(uuid, text) from public, anon, authenticated;
+revoke all on function public.svc_staff_reset_target(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.svc_recovery_set(uuid, text) to service_role;
+grant execute on function public.svc_recovery_use(uuid, text) to service_role;
+grant execute on function public.svc_staff_reset_target(uuid, uuid) to service_role;
+
+-- So the app can show "Recovery code saved on <date>" or nudge the owner to make one.
+create function public.my_recovery_code_date() returns timestamptz
+language sql stable security definer set search_path = public, private as $$
+  select created_at from private.recovery_codes where user_id = auth.uid();
+$$;
+revoke all on function public.my_recovery_code_date() from public, anon;
+grant execute on function public.my_recovery_code_date() to authenticated;
+
+-- ===== duka_12/13/14: owner staff reset only for phone-login staff who belong to this owner's shops alone =====
+-- Email staff are auto-joined to any shop that invites their address on login, so letting an owner reset
+-- their password would allow account takeover. Phone staff join only by typing the owner's join code.
+create or replace function public.svc_staff_reset_target(p_owner uuid, p_invite uuid) returns uuid
+language sql security definer set search_path = public, private as $$
+  select i.user_id from public.staff_invites i
+  join public.shop_members o on o.shop_id = i.shop_id and o.user_id = p_owner and o.role = 'owner'
+  join auth.users u on u.id = i.user_id
+  where i.id = p_invite and i.user_id is not null and i.user_id <> p_owner
+    and lower(u.email) like '%@phone.duka.invalid'
+    and exists (select 1 from public.shop_members s where s.shop_id = i.shop_id and s.user_id = i.user_id)
+    and not exists (
+      select 1 from public.shop_members m
+      where m.user_id = i.user_id
+        and not exists (select 1 from public.shop_members o2
+                        where o2.shop_id = m.shop_id and o2.user_id = p_owner and o2.role = 'owner'))
+    and not exists (select 1 from public.shop_members m where m.user_id = i.user_id and m.role = 'owner')
+    and not exists (select 1 from private.admins a where a.user_id = i.user_id)
+  limit 1;
+$$;
+revoke all on function public.svc_staff_reset_target(uuid,uuid) from public, anon, authenticated;
+grant execute on function public.svc_staff_reset_target(uuid,uuid) to service_role;

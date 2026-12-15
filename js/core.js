@@ -79,10 +79,14 @@ const toMsisdn=v=>{const d=String(v||'').replace(/[\s\-()]/g,'').replace(/^\+/,'
 const loginId=v=>{const m=toMsisdn(v);return m?m+'@'+PHONE_DOMAIN:String(v||'').trim().toLowerCase()};
 const who=e=>{const m=String(e||'').match(/^254(\d{9})@phone\.duka\.invalid$/i);return m?'0'+m[1]:String(e||'')};
 const isPhoneLogin=e=>/@phone\.duka\.invalid$/i.test(String(e||''));
-async function phoneAuth(action,phone,password){const h={'Content-Type':'application/json',apikey:SUPABASE_KEY};
- if(action=='reset'){const {data}=await sb.auth.getSession();h.Authorization='Bearer '+(data.session&&data.session.access_token)}
- const r=await netFetch(SUPABASE_URL+'/functions/v1/phone-auth',{method:'POST',headers:h,body:JSON.stringify({action,phone,password})});
- const j=await r.json().catch(()=>({error:'Could not reach Duka. Check your internet and try again.'}));return r.ok?{ok:true}:{error:j.error||'Something went wrong',code:j.code}}
+async function phoneAuth(action,phone,password){return phoneFn(action,{phone,password})}
+// Calls the phone-auth function. Logged-in actions send the session token.
+async function phoneFn(action,payload){
+ if(S.demo){if(action=='recovery_new')return{ok:true,code:'DEMO-2026'};return{ok:true}}
+ const h={'Content-Type':'application/json',apikey:SUPABASE_KEY};
+ if(['reset','recovery_new','staff_reset'].includes(action)){const {data}=await sb.auth.getSession();h.Authorization='Bearer '+(data.session&&data.session.access_token)}
+ let r;try{r=await netFetch(SUPABASE_URL+'/functions/v1/phone-auth',{method:'POST',headers:h,body:JSON.stringify({action,...payload})})}catch(e){return{error:'Could not reach Duka. Check your internet and try again.'}}
+ const j=await r.json().catch(()=>({error:'Could not reach Duka. Check your internet and try again.'}));return r.ok?{ok:true,...j}:{error:j.error||'Something went wrong',code:j.code}}
 
 function authView(){S.inApp=false;const ref=REF_FROM_LINK;app.innerHTML=`<main class="c auth"><div class="ah"><h1>Duka</h1><button class="s" onclick="setLang(LANG=='sw'?'en':'sw')">🌐 ${LANG=='sw'?'English':'Kiswahili'}</button></div>
 <p class="tag">Know your shop's money, every day.<small>Sales, stock and debts on your phone. Works without internet.</small></p>
@@ -119,7 +123,7 @@ async function createShop(){const n=$('#sn').value.trim();if(!n)return alert('En
  const {error}=await sb.rpc('create_shop',{p_name:n,p_phone:$('#sp').value.trim()||null,p_type:$('#st').value,p_ref:$('#sr').value.trim()||null});
  if(error&&/code was not found/i.test(error.message)){lsSet('duka:ref','');$('#sr').value='';
   return alert('That referral or agent code is not valid. It has been cleared: check it or tap Start to continue without a code.')}
- if(error)return alert(error.message);lsSet('duka:ref','');boot()}
+ if(error)return alert(error.message);lsSet('duka:ref','');await boot();newRecovery(true)}
 function lockedView(){S.inApp=false;
  app.innerHTML=`<main class="c"><h1>${S.shop.plan=='trial'?'Free trial ended':'Subscription ended'}</h1><p>Choose a plan to keep using Duka for <b>${esc(S.shop.name)}</b>. Your records are safe and nothing has been deleted.</p>
  ${S.role=='owner'?pricingHTML(S.shop.plan)+payHTML():'<p>Ask the shop owner to renew the subscription.</p>'}
@@ -177,6 +181,7 @@ async function load(){const sid=S.shop.id;if(isSimple())S.per='today';
  if(S.role=='owner'&&!S.shop.is_branch){const {data:r}=await sb.rpc('my_referrals',{p_shop:sid});S.refs=r&&r[0]||{signed_up:0,rewarded:0}}
  if(S.role=='owner'){const {data:sp}=await sb.from('supplier_balances').select('*').eq('shop_id',sid).order('name');S.suppliers=sp||[]}else S.suppliers=[];
  try{await loadLays()}catch(e){S.lays=S.lays||[]}
+ if(S.role=='owner'&&!S.demo&&S.rcDate===undefined){try{const {data}=await sb.rpc('my_recovery_code_date');S.rcDate=data||null}catch(e){}}
  try{await loadReport()}catch(e){if(!isNet(e))console.warn(e)}
  // Show sales still waiting to sync so the shop sees what it sold offline.
  const pend=queue().filter(x=>x.sale.shop_id==sid&&!S.sales.some(s=>s.id==x.sale.id));

@@ -183,20 +183,50 @@ async function removeProduct(id){if(!confirm('Remove this product from your list
 S.invites=[];
 function staffView(){if(S.role!='owner')return'';
  return`<h3>Staff</h3><input id="se" type="text" inputmode="email" placeholder="Staff phone number or email"><button class="p" onclick="invite()">Add staff</button>
- ${S.invites.map(i=>`<div class="row"><div>${esc(who(i.email))}<small>${i.user_id?'Active':i.join_code?`Join code <b class="jc">${esc(i.join_code)}</b>: give it to them (only to them)`:'Waiting for them to sign up'} · ${permSummary(i.perms)}</small></div><div class="act"><button class="s" onclick="permForm('${i.id}')">Permissions</button><button class="s" onclick="rmStaff('${i.id}')">Remove</button></div></div>`).join('')}
+ ${S.invites.map(i=>`<div class="row"><div>${esc(who(i.email))}<small>${i.user_id?'Active':i.join_code?`Join code <b class="jc">${esc(i.join_code)}</b>: give it to them (only to them)`:'Waiting for them to sign up'} · ${permSummary(i.perms)}</small></div><div class="act">${i.user_id&&/@phone\.duka\.invalid$/i.test(i.email||'')?`<button class="s" onclick="staffPw('${i.id}')">New password</button>`:''}<button class="s" onclick="permForm('${i.id}')">Permissions</button><button class="s" onclick="rmStaff('${i.id}')">Remove</button></div></div>`).join('')}
  <p class="lb">Staff create their own account with this phone number or email, then log in. Staff added by phone number also type the join code shown here. They never see profit, stock value or change products. Choose what else each person may do with Permissions.</p>`}
 async function invite(){const raw=$('#se').value.trim(),e=loginId(raw);if(!toMsisdn(raw)&&!/^\S+@\S+\.\S+$/.test(e))return alert('Enter a phone number (like 0712 345 678) or an email');
  const {error}=await sb.from('staff_invites').insert({shop_id:S.shop.id,email:e});if(error)return alert(error.message);await load();render();
  if(toMsisdn(raw)){const i=(S.invites||[]).find(x=>x.email==e);if(i&&i.join_code)alert(`Added. Give ${who(e)} this join code: ${i.join_code}\nThey sign up with their phone number, then type the code.`)}}
+async function staffPw(id){const i=(S.invites||[]).find(x=>x.id==id);if(!i)return;
+ const p=prompt(`New password for ${who(i.email)} (8+ characters). Tell them the new password yourself.`);if(p==null)return;
+ if(p.length<8)return alert('Password must be 8 or more characters');
+ const x=await phoneFn('staff_reset',{invite:id,password:p});if(x.error)return alert(x.error);
+ alert(`Done. ${who(i.email)} can now log in with the new password.`)}
 async function rmStaff(id){if(!confirm('Remove this staff member?'))return;
  const {error}=await sb.rpc('remove_staff',{p_invite:id});if(error)return alert(error.message);await load();render()}
 async function voidSale(id){if(!confirm('Void this sale? Stock is put back and any debt from it is cancelled.'))return;
  const {error}=await sb.rpc('void_sale',{p_sale:id});if(error)return alert(error.message);await load();render()}
-async function forgot(){const e=$('#em').value.trim();if(!e)return alert('Type your phone number or email first, then tap Forgot password');
- const ph=toMsisdn(e);if(ph){alert('Phone accounts are reset by the Duka team. WhatsApp opens now: send the message and we will help you.');
-  return window.open(`https://wa.me/${SUPPORT_PHONE}?text=${encodeURIComponent('Hello Duka, please reset my password. My login phone number: 0'+ph.slice(3))}`,'_blank')}
- const {error}=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});
+function forgot(){const e=$('#em').value.trim(),ph=toMsisdn(e),isMail=!ph&&/^\S+@\S+\.\S+$/.test(e);
+ const wa=`https://wa.me/${SUPPORT_PHONE}?text=${encodeURIComponent('Hello Duka, I forgot my password and lost my recovery code. My login: '+(ph?'0'+ph.slice(3):e))}`;
+ document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>Forgot password</h3>
+ <p class="lb">Type your phone number (or email), the recovery code you saved when you opened your shop, and a new password.</p>
+ <input id="rcl" type="text" inputmode="email" placeholder="Phone number or email" value="${esc(e)}"><input id="rcc" type="text" placeholder="Recovery code, like K7P4-M2QX" autocomplete="off" style="text-transform:uppercase;letter-spacing:2px">
+ <input id="rcp" type="password" placeholder="New password (8+ characters)" autocomplete="new-password">
+ <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="recoverPw(this)">Set new password</button></div>
+ ${isMail?'<p><button class="s" style="width:100%" onclick="mailReset()">📧 Send me an email link instead</button></p>':''}
+ <p class="lb">Lost your recovery code? <a href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp the Duka team</a> and we will help you.</p></div></div>`)}
+async function mailReset(){const e=$('#rcl').value.trim();const {error}=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});
  alert(error?error.message:'If that email has an account, a reset link is on its way. Check your inbox and spam.')}
+async function recoverPw(btn){const l=$('#rcl').value.trim(),c=$('#rcc').value.trim(),p=$('#rcp').value,ph=toMsisdn(l);
+ if(!ph&&!/^\S+@\S+\.\S+$/.test(l))return alert('Type your phone number (like 0712 345 678) or your email');
+ if(c.replace(/[^A-Za-z0-9]/g,'').length!=8)return alert('The recovery code has 8 letters and numbers, like K7P4-M2QX');
+ if(p.length<8)return alert('Password must be 8 or more characters');
+ btn.disabled=true;const x=await phoneFn('recover',ph?{phone:l,code:c,password:p}:{email:l,code:c,password:p});btn.disabled=false;
+ if(x.error)return alert(x.error);
+ const r=await sb.auth.signInWithPassword({email:loginId(l),password:p});closeEdit();
+ if(r.error){$('#em').value=l;return alert('Password changed. Log in with your new password.')}
+ alert('Password changed. Your old recovery code no longer works: make a new one now.');await boot();newRecovery(true)}
+// Makes a new recovery code and shows it once. first=true right after opening a shop or using the old code.
+async function newRecovery(first){if(S.role&&S.role!='owner'&&!first)return;
+ if(!first&&S.rcDate&&!confirm('Make a new recovery code? Your old code will stop working.'))return;
+ const x=await phoneFn('recovery_new',{});if(x.error)return first?null:alert(x.error);S.rcDate=new Date().toISOString();
+ const txt=`Duka recovery code for ${who(S.email)}: ${x.code}`;
+ closeEdit();document.body.insertAdjacentHTML('beforeend',`<div class="modal"><div class="sheet rcs"><h3>🛟 Your recovery code</h3>
+ <div class="rcode" data-nt>${esc(x.code)}</div>
+ <p><b>Take a screenshot now or write it in your shop book.</b> If you ever forget your password, you need your phone number and this code. Nobody else should see it.</p>
+ <p class="lb">It works once. After using it, Duka gives you a new one. You can also make a new one in More → Recovery code.</p>
+ <div class="m"><a style="flex:1" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener"><button style="width:100%">💬 Send to myself</button></a><button class="p" onclick="closeEdit();render()">I have saved it</button></div></div></div>`)}
 function recoverView(){app.innerHTML=`<main class="c"><h1>New password</h1><input id="np" type="password" placeholder="New password (8+ characters)"><button class="p" onclick="setPw()">Save password</button></main>`}
 async function setPw(){const v=$('#np').value;if(v.length<8)return alert('Use 8 or more characters');
  const {error}=await sb.auth.updateUser({password:v});if(error)return alert(error.message);

@@ -50,8 +50,11 @@ const R = []; const check = (n, ok, x = '') => R.push(`${ok ? 'PASS' : 'FAIL'}  
   // Forgot password for a phone account opens WhatsApp to support
   await page.evaluate(() => { window.open = (u) => { window.__opened = u; }; });
   await page.fill('#em', '0712345678'); await page.click('text=Forgot password?'); await page.waitForTimeout(200);
-  const op = await page.evaluate(() => window.__opened || '');
-  check('phone forgot password opens WhatsApp', /wa\.me\/.*0712345678/.test(decodeURIComponent(op)), op.slice(0, 60));
+  check('forgot password opens recovery form', await page.locator('#rcc').count() === 1 && await page.locator('#rcp').count() === 1);
+  check('recovery form keeps the phone number', (await page.inputValue('#rcl')) === '0712345678');
+  const wa = await page.locator('.modal a[href*="wa.me"]').first().getAttribute('href').catch(() => '');
+  check('lost code falls back to WhatsApp', /wa\.me\/.*0712345678/.test(decodeURIComponent(wa || '')), (wa || '').slice(0, 60));
+  await page.evaluate(() => closeEdit());
 
   // Phone staff join a shop with the owner's code (they never join automatically)
   await page.evaluate(() => { S.email = '254712345678@phone.duka.invalid'; window.boot = () => { window.__booted = true; }; setupView(); });
