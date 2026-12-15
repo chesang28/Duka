@@ -55,4 +55,4 @@ In the app's **Admin** tab → **Sales agents** → **+ Add agent**. Give each a
 ## 4. Before launch (from the go-live checklist)
 
 - Supabase → Authentication: turn on **Confirm email**, set up **custom SMTP**, set the **Site URL** to the live domain, turn on **leaked password protection**.
-- Upgrade to **Supabase Pro** (daily backups, no pausing) and **Vercel Pro** (Hobby is non-commercial).
+- Upgrade to **Supabase Pro** (daily backups, no pausing) (Cloudflare Workers free plan covers 100,000 requests a day).

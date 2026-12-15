@@ -3,8 +3,8 @@
 Shop management for Kenyan dukas, hardware shops, chemists and agrovets: selling, stock, customer debts,
 suppliers, expenses and real profit. Works offline, in Kiswahili or English, from any phone browser.
 
-- **Live app:** https://duka-chesang28.vercel.app (demo shop: `/?demo=1`)
-- **Website:** https://duka-chesang28.vercel.app/home.html
+- **Live app:** https://dukaapp.co.ke (demo shop: `/?demo=1`)
+- **Website:** https://dukaapp.co.ke/home.html
 - **Owner:** JOEDFRAME TECHNOLOGIES · 0701 252 785
 
 ## How it is built
@@ -12,7 +12,7 @@ suppliers, expenses and real profit. Works offline, in Kiswahili or English, fro
 |---|---|
 | Front end | Plain HTML, CSS and JavaScript, no build step. `index.html` loads the files in `js/` in order. |
 | Database and login | Supabase (Postgres) project `jglyafgrpnfkqhqhrxnb`. Security is enforced in the database with row level security, column permissions and checked functions, not only in the app. |
-| Hosting | Vercel project `duka` (team **chesang28**). Every push to `main` goes live; other branches get a preview link. |
+| Hosting | Cloudflare Workers, worker `duka`, domain **dukaapp.co.ke** (DNS on Cloudflare, registered at HostAfrica). Deploy with `npx wrangler deploy`, which packs the site via `cloudflare/build.mjs`. Backup address: https://duka.edchesang28.workers.dev |
 | Offline | `sw.js` keeps the app on the phone; sales made offline wait in the phone's storage and sync later. |
 | Server functions | `supabase/functions/`: M-Pesa STK Push, M-Pesa callback and SMS reminders. Off until keys are added (see `SETUP.md`). |
 
