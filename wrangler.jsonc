@@ -1,0 +1,7 @@
+{
+  "name": "duka",
+  "main": "dist/worker.js",
+  "compatibility_date": "2026-12-01",
+  "account_id": "c8bcd53456129ea2c8dc06110f5c8f4a",
+  "build": { "command": "node cloudflare/build.mjs" }
+}
