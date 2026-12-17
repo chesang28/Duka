@@ -61,23 +61,25 @@ async function parseImport(file){const out=$('#imp');if(!file)return;out.innerHT
   const add=items.filter(i=>!i.match),upd=items.filter(i=>i.match);
   if(S.shop.plan=='basic'&&S.products.length+add.length>300)throw new Error(`Your Basic plan allows 300 products. This file would bring you to ${S.products.length+add.length}. Upgrade to Standard for unlimited products.`);
   S.imp=items;
-  out.innerHTML=`<div class="card"><span class="pn">${add.length} new · ${upd.length} to update</span><small>${ix.qty==null?'No quantity column: stock levels stay as they are.':'Quantities in the file become the stock level (changes are logged).'}</small>
+  out.innerHTML=`<div class="card"><span class="pn">${add.length} new · ${upd.length} to update</span><small>${ix.qty==null?'No quantity column: stock levels stay as they are.':S.role=='owner'?'Quantities in the file become the stock level (changes are logged).':'New products get the quantity in the file. For products you already have, use Stock-take to change the count.'}</small>
    ${errs.length?`<small class="low">${errs.length} row(s) skipped: ${esc(errs.slice(0,5).join('; '))}${errs.length>5?'…':''}</small>`:''}</div>
    ${items.slice(0,8).map(i=>`<div class="row"><div>${esc(i.name)}${i.variant?' · '+esc(i.variant):''}<small>${i.match?'update':'new'} · ${i.sell!=null?kes(i.sell):'no price'}${i.qty!=null?' · '+i.qty+' '+esc(i.unit||(i.match&&i.match.unit)||'pc'):''}</small></div></div>`).join('')}
    ${items.length>8?`<p class="lb">…and ${items.length-8} more</p>`:''}<button class="p" style="width:100%" onclick="runImport(this)">Import ${items.length} product(s)</button>`}
  catch(e){S.imp=null;out.innerHTML=`<p class="low">${esc(e.message||e)}</p>`}}
-async function runImport(btn){const items=S.imp;if(!items)return;btn.disabled=true;btn.textContent='Importing…';const sid=S.shop.id,moves=[];
+async function runImport(btn){const items=S.imp;if(!items)return;btn.disabled=true;btn.textContent='Importing…';const sid=S.shop.id,moves=[],own=S.role=='owner';let kept=0;
  try{const add=items.filter(i=>!i.match).map(i=>({shop_id:sid,name:i.name,variant:i.variant,category:i.category,sku:i.sku,unit:i.unit||'pc',
    buy_price:i.buy||0,sell_price:i.sell||0,stock_qty:i.qty||0,low_stock_at:i.reorder??5,expiry:i.expiry}));
   for(let k=0;k<add.length;k+=200){const {error}=await sb.from('products').insert(add.slice(k,k+200));
    if(error)throw new Error(/products_shop_sku/.test(error.message)?'A barcode in the file is already used by another product':error.message)}
   const upd=items.filter(i=>i.match);
   for(let k=0;k<upd.length;k+=10)await Promise.all(upd.slice(k,k+10).map(async i=>{const p=i.match,u={};
-   if(i.category)u.category=i.category;if(i.sku)u.sku=i.sku;if(i.unit)u.unit=i.unit;if(i.buy!=null)u.buy_price=i.buy;if(i.sell!=null)u.sell_price=i.sell;
-   if(i.reorder!=null)u.low_stock_at=i.reorder;if(i.expiry)u.expiry=i.expiry;if(i.qty!=null&&i.qty!=+p.stock_qty){u.stock_qty=i.qty;moves.push({shop_id:sid,product_id:p.id,change:rq(i.qty-p.stock_qty),reason:'import'})}
+   if(i.category)u.category=i.category;if(i.sku)u.sku=i.sku;if(i.unit)u.unit=i.unit;// Staff: existing stock counts, a set buying price and (without "Change prices") selling prices stay; the database refuses them.
+   if(i.buy!=null&&(own||!(+p.buy_price>0)))u.buy_price=i.buy;if(i.sell!=null&&(own||can('discount')))u.sell_price=i.sell;
+   if(!own&&((i.qty!=null&&i.qty!=+p.stock_qty)||(i.buy!=null&&+p.buy_price>0&&i.buy!=+p.buy_price)||(i.sell!=null&&!can('discount')&&i.sell!=+p.sell_price)))kept++;
+   if(i.reorder!=null)u.low_stock_at=i.reorder;if(i.expiry)u.expiry=i.expiry;if(own&&i.qty!=null&&i.qty!=+p.stock_qty){u.stock_qty=i.qty;moves.push({shop_id:sid,product_id:p.id,change:rq(i.qty-p.stock_qty),reason:'import'})}
    if(!Object.keys(u).length)return;const {error}=await sb.from('products').update(u).eq('id',p.id);if(error)throw new Error(i.name+': '+error.message)}));
   if(moves.length){const {error}=await sb.from('stock_movements').insert(moves);if(error)console.warn(error)}
-  closeEdit();await load();saveCache();render();alert(`Imported ✔ ${add.length} added, ${upd.length} updated.`)}
+  closeEdit();await load();saveCache();render();alert(`Imported ✔ ${add.length} added, ${upd.length} updated.`+(kept?`\n${kept} existing product(s) kept their stock count or prices. Use Stock-take for counts; the owner changes prices.`:''))}
  catch(e){btn.disabled=false;btn.textContent='Try again';alert('Import stopped: '+(e.message||e)+'\nProducts saved before the error are kept.');await load();render()}}
 
 // ---------- Quick add: for owners who do not use Excel ----------

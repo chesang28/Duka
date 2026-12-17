@@ -3,6 +3,11 @@
 // and shop names) is left alone because it only matches whole, known phrases.
 (function () {
   const SW = {
+    "New products get the quantity in the file. For products you already have, use Stock-take to change the count.": "Bidhaa mpya zinapata idadi iliyo kwenye faili. Kwa bidhaa ulizo nazo tayari, tumia Hesabu ya stoo kubadilisha idadi.",
+    "To add stock tap + Stock. To correct a count use Stock-take. Both are recorded for the owner.": "Kuongeza stoo gusa + Stoo. Kurekebisha idadi tumia Hesabu ya stoo. Vyote vinarekodiwa kwa mwenye duka.",
+    "Staff change stock with Delivery or Stock count, so it is recorded. Ask the owner to change the number directly.": "Wafanyakazi wabadilishe stoo kwa Mzigo mpya au Hesabu ya stoo ili irekodiwe. Mwombe mwenye duka abadilishe idadi moja kwa moja.",
+    "Only the owner can change a buying price that is already set.": "Mwenye duka pekee ndiye anaweza kubadilisha bei ya kununua iliyowekwa tayari.",
+    "Only the owner (or staff allowed to change prices) can change a selling price.": "Mwenye duka pekee (au mfanyakazi aliyeruhusiwa kubadilisha bei) ndiye anaweza kubadilisha bei ya kuuza.",
     "You can only reset the password of staff who joined your shop with their phone number and work only for you. Email staff can use Forgot password to get an email link.": "Unaweza kubadilisha nenosiri la wafanyakazi walioingia kwa namba ya simu na wanaofanya kazi kwako tu. Wafanyakazi wa email watumie Umesahau nenosiri kupata link ya email.",
     "I forgot my password.": "Nimesahau nenosiri langu.",
     "On the login screen, type your phone number and tap Forgot password. Enter your recovery code and a new password. Staff: ask the owner to tap New password next to your name in More, Staff.": "Kwenye skrini ya kuingia, andika namba yako ya simu na ugusa Umesahau nenosiri. Weka code yako ya kurejesha na nenosiri jipya. Wafanyakazi: mwombe mwenye duka aguse Nenosiri jipya karibu na jina lako kwenye Zaidi, Wafanyakazi.",
@@ -137,7 +142,13 @@
     'Message at the bottom of receipts': 'Ujumbe chini ya risiti', 'KRA PIN (printed on receipts)': 'PIN ya KRA (huchapishwa kwenye risiti)', '✓ Saved': '✓ Imehifadhiwa',
     'Permissions': 'Ruhusa', 'full access': 'ruhusa zote', 'Sell on credit (debt)': 'Kuuza kwa deni', 'Void sales from the last 30 minutes': 'Kubatilisha mauzo ya dakika 30 zilizopita',
     'Record expenses': 'Kurekodi matumizi', 'Change prices / give discounts': 'Kubadilisha bei / kutoa punguzo', '✓ Permissions saved': '✓ Ruhusa zimehifadhiwa',
-    'Every staff member can sell for cash or M-Pesa, record debt payments and count the cash. They never see profit or change products.': 'Kila mfanyakazi anaweza kuuza kwa pesa taslimu au M-Pesa, kurekodi malipo ya madeni na kuhesabu pesa. Hawaoni faida wala kubadilisha bidhaa.',
+    'Every staff member can sell for cash or M-Pesa, record debt payments and count the cash. They never see profit. They change products only with "Add and edit stock".': 'Kila mfanyakazi anaweza kuuza kwa pesa taslimu au M-Pesa, kurekodi malipo ya madeni na kuhesabu pesa. Hawaoni faida. Wanabadilisha bidhaa tu wakiwa na "Kuongeza na kubadilisha stoo".',
+    'Add and edit stock (sees buying prices)': 'Kuongeza na kubadilisha stoo (anaona bei za kununua)',
+    'No buying price first': 'Zisizo na bei ya kununua kwanza',
+    'Show them': 'Zionyeshe',
+    'Buy price (empty if unknown)': 'Bei ya kununua (acha wazi kama hujui)',
+    'Profit is not right for them until you add it.': 'Faida yake si sahihi hadi uiongeze.',
+    'Profit is not right for it until you add it.': 'Faida yake si sahihi hadi uiongeze.',
     'Delete my shop': 'Futa duka langu', 'Ask to delete my shop': 'Omba kufuta duka langu', 'Cancel the request': 'Ghairi ombi', 'No payments yet.': 'Bado hakuna malipo.',
     'You are not allowed to sell on credit. Ask the shop owner.': 'Huruhusiwi kuuza kwa deni. Muulize mwenye duka.', 'You are not allowed to void sales. Ask the shop owner.': 'Huruhusiwi kubatilisha mauzo. Muulize mwenye duka.',
     // Today reports, expenses, cash check, More
@@ -203,6 +214,8 @@
     'Type your email first, then tap Forgot password': 'Andika barua pepe kwanza, kisha bonyeza Umesahau nenosiri',
   };
   const RX = [
+    [/^⚠ (\d+) products have no buying price$/, '⚠ Bidhaa $1 hazina bei ya kununua'],
+    [/^⚠ 1 product has no buying price$/, '⚠ Bidhaa 1 haina bei ya kununua'],
     [/^Saved (\d{4}-\d\d-\d\d)$/, 'Imehifadhiwa $1'],
     [/^New password for ([\s\S]+) \(8\+ characters\)\. Tell them the new password yourself\.$/, 'Nenosiri jipya la $1 (herufi 8+). Mwambie nenosiri jipya wewe mwenyewe.'],
     [/^Done\. ([\s\S]+) can now log in with the new password\.$/, 'Tayari. $1 sasa anaweza kuingia kwa nenosiri jipya.'],

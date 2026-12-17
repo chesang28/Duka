@@ -147,7 +147,10 @@ const saleWhen=t=>{const d=new Date(t).toLocaleDateString('en-CA',{timeZone:'Afr
 function recent(){const n=S.allRecent?20:5;return S.sales.length?`<h3>Recent sales</h3>${S.sales.slice(0,n).map(s=>`<div class="row"><div>${saleWhen(s.created_at)}<small>${(s.sale_items||[]).length} item(s) · ${({cash:'💵 Cash',mpesa:'📱 M-Pesa',debt:'📒 Debt',deposit:'🧾 Deposit (collected)'})[s.method]||esc(s.method)}${s.voided?' · VOIDED':''}${s.pending?' · <span class="pend">waiting to sync</span>':''}</small></div><div class="act"><b>${s.voided?'<s>'+kes(s.total)+'</s>':kes(s.total)}</b><button class="s" onclick="showReceipt(S.sales.find(x=>x.id=='${s.id}'))">Receipt</button>${s.voided||s.pending||s.method=='deposit'||!can('void')?'':` <button class="s" onclick="voidSale('${s.id}')">Void</button>`}</div></div>`).join('')}${S.sales.length>5?`<p><button class="s" style="width:100%" onclick="S.allRecent=!S.allRecent;render()">${S.allRecent?'Show fewer':'Show all sales'}</button></p>`:''}`:''}
 
 function editProduct(id){
- const p=S.products.find(x=>x.id==id),c=cfg();
+ const p=S.products.find(x=>x.id==id),c=cfg(),own=S.role=='owner';
+ // Staff (with the stock permission): stock changes go through Delivery / Stock count; a set buying price and
+ // (without "Change prices") the selling price stay as they are. The database enforces the same rules.
+ const lockB=!own&&+p.buy_price>0,lockS=!own&&!can('discount'),lockQ=!own,dis=x=>x?' disabled':'';
  const f=(l,i)=>`<label class="lb">${l}</label>${i}`;
  const units=[...new Set([...unitsFor(),p.unit])].map(u=>`<option ${u==p.unit?'selected':''}>${esc(u)}</option>`).join('');
  document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet">
@@ -156,12 +159,13 @@ function editProduct(id){
  ${c.cat?f('Category',`<input id="ec" value="${esc(p.category||'')}">`):''}
  ${c.var?f(c.varph||'Size / variant',`<input id="ev" value="${esc(p.variant||'')}">`):''}
  ${c.sku?f('SKU / barcode',`<input id="ek" value="${esc(p.sku||'')}">`):''}
- <div class="g">${f('Buy price',`<input id="eb" type="number" step="any" value="${p.buy_price}">`)}${f('Sell price',`<input id="es" type="number" step="any" value="${p.sell_price}">`)}</div>
- <div class="g">${f('Stock quantity',`<input id="eq" type="number" step="any" value="${p.stock_qty}">`)}${f('Unit',`<select id="eu">${units}</select>`)}</div>
+ <div class="g">${f('Buy price',`<input id="eb" type="number" step="any" value="${p.buy_price}"${dis(lockB)}>`)}${f('Sell price',`<input id="es" type="number" step="any" value="${p.sell_price}"${dis(lockS)}>`)}</div>
+ <div class="g">${f('Stock quantity',`<input id="eq" type="number" step="any" value="${p.stock_qty}"${dis(lockQ)}>`)}${f('Unit',`<select id="eu">${units}</select>`)}</div>
+ ${lockQ?'<p class="lb">To add stock tap + Stock. To correct a count use Stock-take. Both are recorded for the owner.</p>':''}
  ${f('Warn me when stock reaches',`<input id="er" type="number" step="any" value="${p.low_stock_at}">`)}
  ${c.exp?f('Expiry date (earliest on the shelf)',`<input id="ex" type="date" value="${p.expiry||''}">`):''}
  <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="saveEdit('${p.id}')">Save</button></div>
- <button class="s" style="color:var(--rose);border-color:var(--rose)" onclick="removeProduct('${p.id}')">Remove product</button>
+ ${S.role=='owner'?`<button class="s" style="color:var(--rose);border-color:var(--rose)" onclick="removeProduct('${p.id}')">Remove product</button>`:''}
  </div></div>`)}
 function closeEdit(){const m=document.querySelector('.modal');if(m)m.remove()}
 async function saveEdit(id){

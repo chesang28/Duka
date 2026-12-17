@@ -1,7 +1,9 @@
 // Duka · More tab, permissions, account; offline guards; start-up.
 // Plain browser script: loaded in order by index.html and shares the page's global scope.
 // ---------- More tab: shop settings, permissions, account ----------
-const can=k=>S.role=='owner'||(S.perms?!!S.perms[k]:k!='discount');
+// Permissions a staff member has when the owner never changed them. 'discount' and 'stock' start off.
+const PERM_ON=['credit','void','expenses'];
+const can=k=>S.role=='owner'||(S.perms&&S.perms[k]!==undefined?!!S.perms[k]:PERM_ON.includes(k));
 const footer=()=>S.shop&&S.shop.receipt_footer||'Asante! Thank you.';
 function payLine(){const h=S.shop||{};if(!h.pay_number)return'';
  return h.pay_type=='till'?`Pay via M-Pesa: Till ${h.pay_number}`:h.pay_type=='paybill'?`Pay via M-Pesa: Paybill ${h.pay_number}${h.pay_account?', Account '+h.pay_account:''}`:`Pay via M-Pesa: send to ${h.pay_number}`}
@@ -21,12 +23,12 @@ async function saveShop(btn){const n=$('#sfn').value.trim(),t=$('#sft').value,nu
  Object.assign(S.shop,u);const m=(S.members||[]).find(x=>x.shops.id==S.shop.id);if(m)Object.assign(m.shops,u);saveCache();closeEdit();render();toast('✓ Saved')}
 function testPrint(){showReceipt({id:'TEST0000-0000',test:true,created_at:new Date().toISOString(),total:360,paid:360,method:'cash',
  sale_items:[{name:'Sugar',qty:1,unit_price:180},{name:'Bread',qty:3,unit_price:60}]});setTimeout(()=>window.print(),300)}
-const PERMS=[['credit','Sell on credit (debt)'],['void','Void sales from the last 30 minutes'],['expenses','Record expenses'],['discount','Change prices / give discounts']];
-const permSummary=p=>{p=p||{};const on=PERMS.filter(([k])=>p[k]!==undefined?p[k]:k!='discount').length;return on==PERMS.length?'full access':on+' of '+PERMS.length+' permissions'};
+const PERMS=[['credit','Sell on credit (debt)'],['void','Void sales from the last 30 minutes'],['expenses','Record expenses'],['discount','Change prices / give discounts'],['stock','Add and edit stock (sees buying prices)']];
+const permSummary=p=>{p=p||{};const on=PERMS.filter(([k])=>p[k]!==undefined?p[k]:PERM_ON.includes(k)).length;return on==PERMS.length?'full access':on+' of '+PERMS.length+' permissions'};
 function permForm(id){const i=S.invites.find(x=>x.id==id),p=i.perms||{};closeEdit();
  document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>Permissions · ${esc(who(i.email))}</h3>
- <p class="lb">Every staff member can sell for cash or M-Pesa, record debt payments and count the cash. They never see profit or change products.</p>
- ${PERMS.map(([k,l])=>`<label class="row" style="cursor:pointer"><span>${l}</span><input type="checkbox" id="pm_${k}" style="width:22px;height:22px;margin:0" ${(p[k]!==undefined?p[k]:k!='discount')?'checked':''}></label>`).join('')}
+ <p class="lb">Every staff member can sell for cash or M-Pesa, record debt payments and count the cash. They never see profit. They change products only with "Add and edit stock".</p>
+ ${PERMS.map(([k,l])=>`<label class="row" style="cursor:pointer"><span>${l}</span><input type="checkbox" id="pm_${k}" style="width:22px;height:22px;margin:0" ${(p[k]!==undefined?p[k]:PERM_ON.includes(k))?'checked':''}></label>`).join('')}
  <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="savePerms('${id}',this)">Save</button></div></div></div>`)}
 async function savePerms(id,btn){const perms={};PERMS.forEach(([k])=>perms[k]=$('#pm_'+k).checked);btn.disabled=true;
  const {error}=await sb.from('staff_invites').update({perms}).eq('id',id);if(error){btn.disabled=false;return alert(error.message)}closeEdit();await load();saveCache();render();toast('✓ Permissions saved')}

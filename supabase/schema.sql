@@ -1553,3 +1553,90 @@ begin
     execute n;
   end loop;
 end $$;
+
+-- ===== duka_16: staff "stock" permission =====
+-- Staff whose owner ticked "Add and edit stock" (staff_invites.perms.stock = true; off when missing) may add and edit
+-- products and record deliveries. Removing (archiving or deleting) products stays owner-only.
+create policy "products staff add" on public.products for insert
+  with check (private.staff_can(shop_id, 'stock'));
+create policy "products staff edit" on public.products for update
+  using (private.staff_can(shop_id, 'stock')) with check (private.staff_can(shop_id, 'stock') and active);
+
+-- ===== duka_17 + duka_18: protect product rows from staff =====
+-- Staff with the "stock" permission may add products and edit names, categories and similar fields. They may NOT:
+--   * change id, shop_id or created_at;
+--   * change stock_qty directly. Only "+ Stock" (restock_product) and Stock-take (apply_stocktake) may, and both
+--     set duka.stock_fn for their own transaction and write a stock_movements row the owner can see;
+--   * change a buying price that is already set (they may fill an empty one);
+--   * change a selling price without the "Change prices" (discount) permission.
+-- duka.stock_fn cannot be set through the API: set_config lives in pg_catalog, which PostgREST does not expose.
+create or replace function private.protect_product_staff() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if current_user in ('anon','authenticated') and not private.is_shop_owner(old.shop_id) then
+    if new.id is distinct from old.id or new.shop_id is distinct from old.shop_id or new.created_at is distinct from old.created_at then
+      raise exception 'Not allowed';
+    end if;
+    if new.stock_qty is distinct from old.stock_qty and coalesce(current_setting('duka.stock_fn', true), '') <> 'on' then
+      raise exception 'Staff change stock with Delivery or Stock count, so it is recorded. Ask the owner to change the number directly.';
+    end if;
+    if new.buy_price is distinct from old.buy_price and coalesce(old.buy_price, 0) <> 0 then
+      raise exception 'Only the owner can change a buying price that is already set.';
+    end if;
+    if new.sell_price is distinct from old.sell_price and not private.staff_can(old.shop_id, 'discount') then
+      raise exception 'Only the owner (or staff allowed to change prices) can change a selling price.';
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_protect_product_staff on public.products;
+create trigger trg_protect_product_staff before update on public.products
+  for each row execute function private.protect_product_staff();
+
+create or replace function public.restock_product(p_product uuid, p_qty numeric, p_buy numeric default null,
+  p_sell numeric default null, p_expiry date default null, p_supplier uuid default null, p_paid numeric default null,
+  p_paid_from text default 'cash')
+returns numeric language plpgsql security invoker set search_path = public as $$
+declare v_shop uuid; v_new numeric; v_cost numeric; v_total numeric;
+begin
+  perform set_config('duka.stock_fn', 'on', true);
+  if p_qty is null or p_qty <= 0 then raise exception 'Quantity must be greater than zero'; end if;
+  if (p_buy is not null and p_buy < 0) or (p_sell is not null and p_sell < 0) then raise exception 'Prices cannot be negative'; end if;
+  update products set stock_qty = stock_qty + p_qty, buy_price = coalesce(p_buy, buy_price), sell_price = coalesce(p_sell, sell_price),
+         expiry = coalesce(p_expiry, expiry)
+   where id = p_product returning shop_id, stock_qty, buy_price into v_shop, v_new, v_cost;
+  if v_shop is null then raise exception 'Product not found or not allowed'; end if;
+  insert into stock_movements (shop_id, product_id, change, reason) values (v_shop, p_product, p_qty, 'restock');
+  if p_supplier is not null then
+    v_total := round(p_qty * coalesce(v_cost, 0), 2);
+    insert into purchases (shop_id, supplier_id, product_id, description, qty, total, paid, paid_from)
+    values (v_shop, p_supplier, p_product, (select name from products where id = p_product), p_qty, v_total,
+            least(v_total, greatest(0, coalesce(p_paid, v_total))), coalesce(p_paid_from, 'cash'));
+  end if;
+  return v_new;
+end $$;
+
+create or replace function public.apply_stocktake(p_shop uuid, p_counts jsonb)
+returns table(changed integer, units_missing numeric, value_missing numeric, value_extra numeric)
+language plpgsql set search_path = public as $$
+declare r record; v_changed int := 0; v_um numeric := 0; v_vm numeric := 0; v_ve numeric := 0; d numeric;
+begin
+  perform set_config('duka.stock_fn', 'on', true);
+  if jsonb_typeof(p_counts) <> 'array' or jsonb_array_length(p_counts) > 5000 then raise exception 'Bad stock-take data'; end if;
+  for r in
+    select p.id, p.stock_qty, p.buy_price, (c->>'qty')::numeric as counted
+    from jsonb_array_elements(p_counts) c join products p on p.id = (c->>'id')::uuid and p.shop_id = p_shop
+    for update of p
+  loop
+    if r.counted is null or r.counted < 0 then raise exception 'Counts cannot be negative'; end if;
+    d := r.counted - r.stock_qty;
+    if d <> 0 then
+      update products set stock_qty = r.counted where id = r.id;
+      if not found then raise exception 'Not allowed'; end if;
+      insert into stock_movements (shop_id, product_id, change, reason) values (p_shop, r.id, d, 'stocktake');
+      v_changed := v_changed + 1;
+      if d < 0 then v_um := v_um - d; v_vm := v_vm - d * coalesce(r.buy_price, 0); else v_ve := v_ve + d * coalesce(r.buy_price, 0); end if;
+    end if;
+  end loop;
+  return query select v_changed, v_um, round(v_vm, 2), round(v_ve, 2);
+end $$;

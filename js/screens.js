@@ -2,9 +2,9 @@
 // Plain browser script: loaded in order by index.html and shares the page's global scope.
 const VIEWS={
  sell:()=>`<div class="ib"><input placeholder="Search product" value="${esc(S.q)}" oninput="S.q=this.value;$('#pl').innerHTML=plist()" onkeydown="if(event.key=='Enter')scanAdd(this)"><button class="s" onclick="scanInto(null,sellScanned)">📷</button></div><div id="pl" class="pg">${plist()}</div><div id="cart">${cartView()}</div>`,
- stock:()=>`<div class="tools"><button class="p" onclick="quickAdd()">⚡ Quick add</button><button onclick="productForm()">➕ Add one product</button>${isSimple()?'':`<button onclick="scanInto(null,stockScanned)">📷 Scan to add</button><button onclick="stocktake()">📋 Stock-take</button><button onclick="showImport()">📥 Excel</button>${S.products.length?`<button onclick="exportData('stock',this)">📤 Download</button>`:''}`}</div>
-  <h3>Stock (${S.products.length})</h3>${S.products.length?`<div class="ib"><input placeholder="Search stock" value="${esc(S.sq||'')}" oninput="S.sq=this.value;$('#stl').innerHTML=stockList()">${isSimple()?'':'<button class="s" onclick="scanInto(null,stockScanned)">📷</button>'}</div>
-  ${isSimple()?'':`<div class="g"><select onchange="S.ss=this.value;$('#stl').innerHTML=stockList()">${[['name','A to Z'],['low','Running low first'],['qty','Least stock first'],['value','Highest stock value'],...(cfg().exp?[['exp','Expiring soonest']]:[])].map(([v,l])=>`<option value="${v}" ${(S.ss||'name')==v?'selected':''}>${l}</option>`).join('')}</select>
+ stock:()=>`<div class="tools"><button class="p" onclick="quickAdd()">⚡ Quick add</button><button onclick="productForm()">➕ Add one product</button>${isSimple()?'':`<button onclick="scanInto(null,stockScanned)">📷 Scan to add</button><button onclick="stocktake()">📋 Stock-take</button><button onclick="showImport()">📥 Excel</button>${S.products.length&&S.role=='owner'?`<button onclick="exportData('stock',this)">📤 Download</button>`:''}`}</div>
+  ${noBuyCard()}<h3>Stock (${S.products.length})</h3>${S.products.length?`<div class="ib"><input placeholder="Search stock" value="${esc(S.sq||'')}" oninput="S.sq=this.value;$('#stl').innerHTML=stockList()">${isSimple()?'':'<button class="s" onclick="scanInto(null,stockScanned)">📷</button>'}</div>
+  ${isSimple()?'':`<div class="g"><select onchange="S.ss=this.value;$('#stl').innerHTML=stockList()">${[['name','A to Z'],['low','Running low first'],['nobuy','No buying price first'],['qty','Least stock first'],['value','Highest stock value'],...(cfg().exp?[['exp','Expiring soonest']]:[])].map(([v,l])=>`<option value="${v}" ${(S.ss||'name')==v?'selected':''}>${l}</option>`).join('')}</select>
   ${cats().length?`<select onchange="S.sc=this.value;$('#stl').innerHTML=stockList()"><option value="">All categories</option>${cats().map(c=>`<option ${S.sc==c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}</div>`}`:''}
   <div id="stl">${stockList()}</div>`,
  debts:()=>{if(S.role=='owner'&&S.dmode=='sup'&&!isSimple())return debtSwitch()+supplierView();const d=S.customers.filter(c=>+c.balance>0),tot=d.reduce((a,c)=>a+ +c.balance,0),od=d.filter(c=>ageDays(c)>30),odv=od.reduce((a,c)=>a+ +c.balance,0),all=S.df=='all';
@@ -123,7 +123,7 @@ async function sendSms(id,btn){if(S.shop.plan!='premium'){alert('SMS reminders a
 // One product at a time, in its own sheet so the stock list stays at the top of the screen.
 function productForm(){closeEdit();document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>Add one product</h3>
  <input id="pn" placeholder="Name" maxlength="120">${cfg().sku?`<div class="ib"><input id="sk" maxlength="64" placeholder="SKU / barcode (optional)"><button class="s" onclick="scanInto('sk')">📷</button></div>`:''}${cfg().cat||cfg().var?`<div class="${cfg().cat&&cfg().var?'g':''}">${cfg().cat?'<input id="pc" maxlength="60" placeholder="Category (optional)">':''}${cfg().var?`<input id="pv" placeholder="${cfg().varph}">`:''}</div>${cfg().var?'<p class="lb">Several colours or sizes? Separate them with commas, e.g. <b>Black, Grey, Navy</b>. Each one gets its own stock.</p>':''}`:''}
- <div class="g"><input id="pb" type="number" step="any" inputmode="decimal" placeholder="Buy price"><input id="ps" type="number" step="any" inputmode="decimal" placeholder="Sell price"></div>
+ <div class="g"><input id="pb" type="number" step="any" inputmode="decimal" placeholder="${S.role=='owner'?'Buy price':'Buy price (empty if unknown)'}"><input id="ps" type="number" step="any" inputmode="decimal" placeholder="Sell price"></div>
  <div class="g"><input id="pq" type="number" step="any" inputmode="decimal" placeholder="Quantity in stock"><select id="pu">${unitsFor().map(u=>`<option>${u}</option>`).join('')}</select></div>
  <label class="lb">Warn me when stock reaches</label><input id="pr" type="number" step="any" value="5">${cfg().exp?'<label class="lb">Expiry date (earliest on the shelf)</label><input id="px" type="date">':''}
  <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="addProduct()">Save product</button></div></div></div>`);setTimeout(()=>$('#pn')&&$('#pn').focus(),50)}
@@ -136,12 +136,16 @@ async function addProduct(){const v=i=>{const e=$('#'+i);return e?e.value.trim()
 
 // ---------- Stock list: search, sort, category ----------
 const cats=()=>[...new Set(S.products.map(p=>p.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+// Owner: products saved without a buying price (often added by staff who did not know it). Profit for them is not right until it is filled in.
+function noBuyCard(){if(S.role!='owner')return'';const n=S.products.filter(p=>+p.buy_price<=0).length;if(!n)return'';
+ return`<div class="card nobuy"><span class="pn">⚠ ${n} product${n>1?'s have':' has'} no buying price</span><small>Profit is not right for ${n>1?'them':'it'} until you add it.</small><p><button class="s" onclick="S.ss='nobuy';S.sq='';S.sc='';render()">Show them</button></p></div>`}
 function stockList(){const q=(S.sq||'').toLowerCase().trim(),c=S.sc||'',srt=S.ss||'name';
  let L=S.products.filter(p=>(!c||p.category==c)&&(!q||[p.name,p.variant,p.category,p.sku].join(' ').toLowerCase().includes(q)));
  const by={name:(a,b)=>a.name.localeCompare(b.name),
   low:(a,b)=>((b.stock_qty<=b.low_stock_at)-(a.stock_qty<=a.low_stock_at))||(a.stock_qty/(a.low_stock_at||1))-(b.stock_qty/(b.low_stock_at||1)),
   qty:(a,b)=>a.stock_qty-b.stock_qty, value:(a,b)=>b.stock_qty*b.buy_price-a.stock_qty*a.buy_price,
-  exp:(a,b)=>(a.expiry||'9999')<(b.expiry||'9999')?-1:1};
+  exp:(a,b)=>(a.expiry||'9999')<(b.expiry||'9999')?-1:1,
+  nobuy:(a,b)=>((+b.buy_price<=0)-(+a.buy_price<=0))||a.name.localeCompare(b.name)};
  L=L.sort(by[srt]||by.name);
  if(!L.length)return S.products.length?'<p>No products match.</p>':`<div class="card"><span class="pn">Add your stock the quick way</span><small>Pick from common items, type a list like an SMS, or scan barcodes.</small><p><button class="p" onclick="quickAdd()">⚡ Quick add</button></p></div>`;
  return L.map(p=>`<div class="row"><div>${pIcon(p)}${pn(p)}<small>${kes(p.sell_price)}/${esc(p.unit)} · <span class="${p.stock_qty<=p.low_stock_at?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</span>${p.stock_qty<=p.low_stock_at?' · reorder at '+p.low_stock_at:''}${meta(p)}${srt=='value'?' · value '+kes(r2(p.stock_qty*p.buy_price)):''}</small></div><div class="act"><button class="s" onclick="restock('${p.id}')">+ Stock</button><button class="s" onclick="editProduct('${p.id}')">Edit</button></div></div>`).join('')}
@@ -149,12 +153,12 @@ function stockList(){const q=(S.sq||'').toLowerCase().trim(),c=S.sc||'',srt=S.ss
 // ---------- Delivery (restock) with current buying price ----------
 function debtSwitch(){if(S.role!='owner'||isSimple())return'';const sup=S.dmode=='sup';
  return`<div class="m" style="margin-top:0"><button class="${sup?'':'on'}" onclick="S.dmode='cust';render()">Customers owe you</button><button class="${sup?'on':''}" onclick="S.dmode='sup';render()">You owe suppliers${supplierOwed()?' · '+kes(supplierOwed()):''}</button></div>`}
-function restock(id){const p=S.products.find(x=>x.id==id),c=cfg();
+function restock(id){const p=S.products.find(x=>x.id==id),c=cfg(),own=S.role=='owner',lockB=!own&&+p.buy_price>0,lockS=!own&&!can('discount');
  document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet">
  <h3>Delivery · ${pn(p)}</h3><p class="lb">Now ${fq(p.stock_qty)} ${esc(p.unit)} in stock.</p>
  <label class="lb">Quantity received (${esc(p.unit)})</label><input id="rq" type="number" step="any" inputmode="decimal" oninput="rsCalc()">
- <div class="g"><div><label class="lb">Buying price per ${esc(p.unit)}</label><input id="rb" type="number" step="any" value="${p.buy_price}" oninput="rsCalc()"></div>
- <div><label class="lb">Selling price per ${esc(p.unit)}</label><input id="rs" type="number" step="any" value="${p.sell_price}" oninput="rsCalc()"></div></div>
+ <div class="g"><div><label class="lb">Buying price per ${esc(p.unit)}</label><input id="rb" type="number" step="any" value="${p.buy_price}" oninput="rsCalc()"${lockB?' disabled':''}></div>
+ <div><label class="lb">Selling price per ${esc(p.unit)}</label><input id="rs" type="number" step="any" value="${p.sell_price}" oninput="rsCalc()"${lockS?' disabled':''}></div></div>
  ${c.exp?`<label class="lb">Earliest expiry on the shelf now</label><input id="rx" type="date" value="${p.expiry||''}">`:''}
  ${deliverySupplierFields()}<p class="lb" id="rm"></p>
  <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="saveRestock('${p.id}',this)">Save delivery</button></div></div></div>`);
