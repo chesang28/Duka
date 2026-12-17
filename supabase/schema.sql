@@ -1539,3 +1539,17 @@ language sql security definer set search_path = public, private as $$
 $$;
 revoke all on function public.svc_staff_reset_target(uuid,uuid) from public, anon, authenticated;
 grant execute on function public.svc_staff_reset_target(uuid,uuid) to service_role;
+
+-- ===== duka_15: shop type 'decor' (home décor, artificial flowers, cushions, bedding) =====
+-- create_shop and admin_set_shop_type accept: general, hardware, boutique, pharmacy, agrovet, decor, other.
+do $$
+declare f text; def text; n text;
+begin
+  foreach f in array array['public.create_shop(text,text,text,text,uuid)','public.admin_set_shop_type(uuid,text)'] loop
+    def := pg_get_functiondef(f::regprocedure);
+    n := replace(def, '''pharmacy'',''agrovet'',''other'')', '''pharmacy'',''agrovet'',''decor'',''other'')');
+    if n = def then n := replace(def, '''pharmacy'', ''agrovet'', ''other'')', '''pharmacy'', ''agrovet'', ''decor'', ''other'')'); end if;
+    if n = def then raise exception '% did not change; update by hand', f; end if;
+    execute n;
+  end loop;
+end $$;

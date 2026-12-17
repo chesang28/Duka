@@ -98,9 +98,9 @@ async function editProduct(id){const p=S.products.find(x=>x.id==id);
  if(error)return alert(error.message);await load();render()}
 
 const pn=p=>esc(p.name)+(p.variant?' · '+esc(p.variant):'');
-const TYPES=[['general','General shop / duka'],['hardware','Hardware'],['boutique','Boutique / clothes'],['pharmacy','Pharmacy / chemist'],['agrovet','Agrovet'],['other','Other']];
-const VARPH={boutique:'Size / colour e.g. M, Black',hardware:'Size / spec e.g. 1/2 inch',pharmacy:'Strength e.g. 500mg',agrovet:'Pack size e.g. 1kg'};
-const TOP={hardware:['pc','m','kg','bag','L','roll','length','sheet','box'],boutique:['pc','pair','set','m'],pharmacy:['pc','pkt','box','bottle','ml','g'],agrovet:['kg','bag','pc','L','ml','g','pkt']};
+const TYPES=[['general','General shop / duka'],['hardware','Hardware'],['boutique','Boutique / clothes'],['pharmacy','Pharmacy / chemist'],['agrovet','Agrovet'],['decor','Home décor / flowers / bedding'],['other','Other']];
+const VARPH={boutique:'Size / colour e.g. M, Black',hardware:'Size / spec e.g. 1/2 inch',pharmacy:'Strength e.g. 500mg',agrovet:'Pack size e.g. 1kg',decor:'Colour / size e.g. Red, Large'};
+const TOP={hardware:['pc','m','kg','bag','L','roll','length','sheet','box'],boutique:['pc','pair','set','m'],pharmacy:['pc','pkt','box','bottle','ml','g'],agrovet:['kg','bag','pc','L','ml','g','pkt'],decor:['pc','set','pair','m','roll','box']};
 function unitsFor(){return cfg().units}
 S.pr={};
 const price=p=>S.pr[p.id]??p.sell_price;
@@ -123,7 +123,8 @@ const CFG={
  hardware:{cat:1,var:1,sku:1,exp:0,varph:'Size / spec e.g. 1/2 inch',units:['pc','m','kg','bag','L','roll','length','sheet','box','pkt']},
  boutique:{cat:1,var:1,sku:1,exp:0,varph:'Size / colour e.g. M, Black',units:['pc','pair','set','m']},
  pharmacy:{cat:1,var:1,sku:1,exp:1,varph:'Strength e.g. 500mg',units:['pc','pkt','strip','box','bottle','ml','g']},
- agrovet:{cat:1,var:1,sku:1,exp:1,varph:'Pack size e.g. 1kg',units:['kg','bag','pc','L','ml','g','pkt','bottle']}};
+ agrovet:{cat:1,var:1,sku:1,exp:1,varph:'Pack size e.g. 1kg',units:['kg','bag','pc','L','ml','g','pkt','bottle']},
+ decor:{cat:1,var:1,sku:1,exp:0,varph:'Colour / size e.g. Red, Large',units:['pc','set','pair','m','roll','box']}};
 const cfg=()=>CFG[S.shop.type]||CFG.general;
 
 S.sales=[];
