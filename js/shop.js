@@ -170,7 +170,7 @@ function editProduct(id){
 function closeEdit(){const m=document.querySelector('.modal');if(m)m.remove()}
 async function saveEdit(id){
  const p=S.products.find(x=>x.id==id),g=i=>{const e=$('#'+i);return e?e.value.trim():null};
- const name=g('en');if(!name)return alert('Enter a name');
+ const name=plainText(g('en'));if(!name)return alert('Enter a name');
  const q=+g('eq');if(isNaN(q)||q<0)return alert('Enter a valid stock quantity');
  const u={name,buy_price:+g('eb')||0,sell_price:+g('es')||0,stock_qty:q,unit:g('eu')||p.unit,low_stock_at:+g('er')||0};
  if(g('ec')!==null)u.category=g('ec')||null;

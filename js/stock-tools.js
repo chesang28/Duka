@@ -67,7 +67,7 @@ async function parseImport(file){const out=$('#imp');if(!file)return;out.innerHT
    ${items.length>8?`<p class="lb">…and ${items.length-8} more</p>`:''}<button class="p" style="width:100%" onclick="runImport(this)">Import ${items.length} product(s)</button>`}
  catch(e){S.imp=null;out.innerHTML=`<p class="low">${esc(e.message||e)}</p>`}}
 async function runImport(btn){const items=S.imp;if(!items)return;btn.disabled=true;btn.textContent='Importing…';const sid=S.shop.id,moves=[],own=S.role=='owner';let kept=0;
- try{const add=items.filter(i=>!i.match).map(i=>({shop_id:sid,name:i.name,variant:i.variant,category:i.category,sku:i.sku,unit:i.unit||'pc',
+ try{const add=items.filter(i=>!i.match).map(i=>({shop_id:sid,name:plainText(i.name),variant:i.variant&&plainText(i.variant),category:i.category&&plainText(i.category),sku:i.sku,unit:i.unit||'pc',
    buy_price:i.buy||0,sell_price:i.sell||0,stock_qty:i.qty||0,low_stock_at:i.reorder??5,expiry:i.expiry}));
   for(let k=0;k<add.length;k+=200){const {error}=await sb.from('products').insert(add.slice(k,k+200));
    if(error)throw new Error(/products_shop_sku/.test(error.message)?'A barcode in the file is already used by another product':error.message)}
@@ -182,7 +182,7 @@ function newFromBarcode(code){closeEdit();document.body.insertAdjacentHTML('befo
  setTimeout(()=>$('#nbn')&&$('#nbn').focus(),50)}
 async function saveFromBarcode(code,btn,next){const n=$('#nbn').value.trim();if(!n)return alert('Enter a name');if(!(+$('#nbs').value>0))return alert('Enter the selling price');
  if(planFull(1))return;btn.disabled=true;
- const {error}=await sb.from('products').insert({shop_id:S.shop.id,name:n.slice(0,120),sku:code,buy_price:+$('#nbb').value||0,sell_price:+$('#nbs').value,stock_qty:+$('#nbq').value||0,unit:$('#nbu').value,low_stock_at:$('#nbl').value===''?5:Math.max(0,+$('#nbl').value||0)});
+ const {error}=await sb.from('products').insert({shop_id:S.shop.id,name:plainText(n).slice(0,120),sku:code,buy_price:+$('#nbb').value||0,sell_price:+$('#nbs').value,stock_qty:+$('#nbq').value||0,unit:$('#nbu').value,low_stock_at:$('#nbl').value===''?5:Math.max(0,+$('#nbl').value||0)});
  if(error){btn.disabled=false;return alert(/products_shop_sku/.test(error.message)?'That barcode is already used by another product':error.message)}
  closeEdit();await load();saveCache();render();toast('✓ '+n+' added');if(next)scanInto(null,stockScanned)}
 
@@ -195,7 +195,7 @@ function stocktake(){if(!S.products.length)return alert('Add products first');S.
  <div class="m"><button onclick="closeEdit()">Close</button><button class="p" id="stkr" onclick="stkReview()">Review counts</button></div></div></div>`)}
 function stkMode(review){const a=$('#stks'),b=$('#stkr');if(a)a.style.display=review?'none':'';if(b)b.style.display=review?'none':''}
 function stkList(){const q=(S.stq||'').toLowerCase();
- return S.products.filter(p=>!q||[p.name,p.variant,p.category,p.sku].join(' ').toLowerCase().includes(q)).sort((a,b)=>(a.category||'').localeCompare(b.category||'')||a.name.localeCompare(b.name))
+ return S.products.filter(p=>!q||matches([p.name,p.variant,p.category,p.sku].join(' '),q)).sort((a,b)=>(a.category||'').localeCompare(b.category||'')||a.name.localeCompare(b.name))
   .map(p=>`<div class="row"><div>${pn(p)}<small>System: ${fq(p.stock_qty)} ${esc(p.unit)}${p.category?' · '+esc(p.category):''}</small></div><input style="width:96px;margin:0" type="number" step="any" inputmode="decimal" placeholder="Count" value="${S.stc[p.id]??''}" oninput="stkSet('${p.id}',this.value)"></div>`).join('')||'<p>No products match.</p>'}
 function stkSet(id,v){if(v==='')delete S.stc[id];else S.stc[id]=v;lsSet(STK(),S.stc)}
 function stkReview(){const L=Object.entries(S.stc).map(([id,v])=>{const p=S.products.find(x=>x.id==id);return p&&{p,c:+v,d:rq(+v-p.stock_qty)}}).filter(x=>x&&x.c>=0&&isFinite(x.c));

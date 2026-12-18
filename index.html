@@ -22,7 +22,7 @@ button.p.wait::after,button.on.wait::after{border-color:#fff transparent #fff tr
 html.busy body::before{content:'';position:fixed;top:0;left:0;right:0;height:3px;z-index:9999;background:linear-gradient(90deg,transparent,#0f766e,transparent);background-size:50% 100%;background-repeat:no-repeat;animation:netbar 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes netbar{from{background-position:-50% 0}to{background-position:150% 0}}
 @media (prefers-reduced-motion:reduce){button.wait::after,html.busy body::before{animation-duration:3s}}
-*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:#f4f6f5;color:#1a1a1a}
+*{box-sizing:border-box}html,body{overscroll-behavior-y:none}body{margin:0;font:16px system-ui,sans-serif;background:#f4f6f5;color:#1a1a1a}
 main{padding:14px 14px 90px;max-width:560px;margin:auto}main.c{padding-top:60px}
 input,select{width:100%;padding:12px;margin:5px 0;border:1px solid #cbd5d1;border-radius:10px;font:inherit;background:#fff}
 button{padding:11px 14px;border:1px solid #0f766e;background:#fff;color:#0f766e;border-radius:10px;font:inherit;cursor:pointer}
@@ -195,5 +195,6 @@ details.sec>summary>span{flex:1}.si{font-style:normal;width:1.5em;text-align:cen
 <script src="js/onboarding.js"></script>
 <script src="js/demo.js"></script>
 <script src="js/simple.js"></script>
+<script src="js/back.js"></script>
 <script src="js/settings.js"></script>
 </body></html>

@@ -1,10 +1,10 @@
 // Offline support: keeps the app itself on the phone. Shop data and the offline sales
 // queue live in the page (localStorage); this worker never caches Supabase API calls.
-const VERSION = 'duka-v37';
+const VERSION = 'duka-v38';
 const SHELL = [
   './', 'index.html', 'i18n.js', 'manifest.webmanifest',
   'js/core.js', 'js/errors.js', 'js/screens.js', 'js/shop.js', 'js/export.js', 'js/admin.js', 'js/stock-tools.js', 'js/reports.js', 'js/wow.js', 'js/more.js', 'js/deposits.js',
-  'js/suppliers.js', 'js/onboarding.js', 'js/demo.js', 'js/simple.js', 'js/settings.js', 'home.html', 'home-sw.html',
+  'js/suppliers.js', 'js/onboarding.js', 'js/demo.js', 'js/simple.js', 'js/back.js', 'js/settings.js', 'home.html', 'home-sw.html',
   'vendor/supabase-js-2.45.4.js', 'vendor/591.supabase.js',
   'icons/icon-192.png', 'icons/icon-512.png',
   'privacy.html', 'terms.html', 'legal.css',

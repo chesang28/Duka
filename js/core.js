@@ -177,7 +177,7 @@ async function load(){const sid=S.shop.id;if(isSimple())S.per='today';
   sb.from('sales').select('id,created_at,total,paid,method,mpesa_code,customer_id,voided,sale_items(id,name,qty,unit_price,unit_cost)').eq('shop_id',sid).gte('created_at',new Date(Date.now()-7*864e5).toISOString()).order('created_at',{ascending:false}).limit(300),
   S.role=='owner'?sb.from('staff_invites').select('*').eq('shop_id',sid).order('created_at'):Promise.resolve({data:[]})]);
  const err=[p,c,d,sl,si].find(r=>r.error);if(err)throw err.error;
- S.products=p.data||[];S.customers=c.data||[];S.days=d.data||[];S.sales=sl.data||[];S.invites=si.data||[];
+ S.products=(p.data||[]).map(x=>({...x,name:plainText(x.name),variant:x.variant&&plainText(x.variant),category:x.category&&plainText(x.category)}));S.customers=c.data||[];S.days=d.data||[];S.sales=sl.data||[];S.invites=si.data||[];
  if(S.role=='owner'&&!S.shop.is_branch){const {data:r}=await sb.rpc('my_referrals',{p_shop:sid});S.refs=r&&r[0]||{signed_up:0,rewarded:0}}
  if(S.role=='owner'){const {data:sp}=await sb.from('supplier_balances').select('*').eq('shop_id',sid).order('name');S.suppliers=sp||[]}else S.suppliers=[];
  try{await loadLays()}catch(e){S.lays=S.lays||[]}

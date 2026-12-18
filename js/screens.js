@@ -30,7 +30,7 @@ const VIEWS={
 
 // Tap anywhere on a product to add it.
 // Sell: products as picture tiles; a tile shows how many are already in the cart.
-function plist(){const q=S.q.toLowerCase();return S.products.filter(p=>(p.name+' '+(p.variant||'')+' '+(p.category||'')+' '+(p.sku||'')).toLowerCase().includes(q)).map(p=>{const n=S.cart[p.id],low=p.stock_qty<=p.low_stock_at;
+function plist(){const q=S.q;return S.products.filter(p=>matches(p.name+' '+(p.variant||'')+' '+(p.category||'')+' '+(p.sku||''),q)).map(p=>{const n=S.cart[p.id],low=p.stock_qty<=p.low_stock_at;
  return`<div class="row tap pt${n?' in':''}" onclick="add('${p.id}')">${n?`<b class="qn">${fq(n)}</b>`:''}<i class="pe">${pEmo(p)}</i><span class="ptn">${esc(p.name)}${p.variant?`<span class="pvr">${cdot(p.variant)}${esc(p.variant)}</span>`:cdot(p.name)}</span><b class="ptp">${kes(p.sell_price)}<small>/${esc(p.unit)}</small></b><small class="${low?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</small></div>`}).join('')||'<p>No products. Add some in Stock.</p>'}
 // After any cart change: redraw the cart and the tiles' counts.
 function cartChanged(){$('#cart').innerHTML=cartView();const pl=$('#pl');if(pl)pl.innerHTML=plist()}
@@ -130,8 +130,8 @@ function productForm(){closeEdit();document.body.insertAdjacentHTML('beforeend',
 async function addProduct(){const v=i=>{const e=$('#'+i);return e?e.value.trim():''};if(!v('pn'))return alert('Enter a name');
  const vs=splitVars(v('pv')),many=vs.length>1;if(many&&v('sk'))return alert('A barcode belongs to one colour or size. Add the barcode later with Edit on each one.');
  if(planFull(Math.max(1,vs.length)))return;
- const base={shop_id:S.shop.id,name:v('pn'),buy_price:+v('pb')||0,sell_price:+v('ps')||0,stock_qty:+v('pq')||0,unit:v('pu'),category:v('pc')||null,sku:v('sk')||null,expiry:v('px')||null,low_stock_at:v('pr')===''?5:(+v('pr')||0)};
- const {error}=await sb.from('products').insert((vs.length?vs:[null]).map(x=>({...base,variant:x})));
+ const base={shop_id:S.shop.id,name:plainText(v('pn')),buy_price:+v('pb')||0,sell_price:+v('ps')||0,stock_qty:+v('pq')||0,unit:v('pu'),category:plainText(v('pc'))||null,sku:v('sk')||null,expiry:v('px')||null,low_stock_at:v('pr')===''?5:(+v('pr')||0)};
+ const {error}=await sb.from('products').insert((vs.length?vs:[null]).map(x=>({...base,variant:x&&plainText(x)})));
  if(error)return alert(/products_shop_sku/.test(error.message)?'That barcode is already used by another product':error.message);const nm=v('pn');closeEdit();await load();saveCache();render();toast(many?`✓ ${nm}: ${vs.length} colours/sizes added`:'✓ '+nm+' added')}
 
 // ---------- Stock list: search, sort, category ----------
@@ -140,7 +140,7 @@ const cats=()=>[...new Set(S.products.map(p=>p.category).filter(Boolean))].sort(
 function noBuyCard(){if(S.role!='owner')return'';const n=S.products.filter(p=>+p.buy_price<=0).length;if(!n)return'';
  return`<div class="card nobuy"><span class="pn">⚠ ${n} product${n>1?'s have':' has'} no buying price</span><small>Profit is not right for ${n>1?'them':'it'} until you add it.</small><p><button class="s" onclick="S.ss='nobuy';S.sq='';S.sc='';render()">Show them</button></p></div>`}
 function stockList(){const q=(S.sq||'').toLowerCase().trim(),c=S.sc||'',srt=S.ss||'name';
- let L=S.products.filter(p=>(!c||p.category==c)&&(!q||[p.name,p.variant,p.category,p.sku].join(' ').toLowerCase().includes(q)));
+ let L=S.products.filter(p=>(!c||p.category==c)&&(!q||matches([p.name,p.variant,p.category,p.sku].join(' '),q)));
  const by={name:(a,b)=>a.name.localeCompare(b.name),
   low:(a,b)=>((b.stock_qty<=b.low_stock_at)-(a.stock_qty<=a.low_stock_at))||(a.stock_qty/(a.low_stock_at||1))-(b.stock_qty/(b.low_stock_at||1)),
   qty:(a,b)=>a.stock_qty-b.stock_qty, value:(a,b)=>b.stock_qty*b.buy_price-a.stock_qty*a.buy_price,
