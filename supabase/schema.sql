@@ -1649,3 +1649,54 @@ end $$;
 alter table public.shops add column if not exists boss_whatsapp text
   constraint shops_boss_whatsapp_format check (boss_whatsapp is null or boss_whatsapp ~ '^254[17][0-9]{8}$');
 grant update (boss_whatsapp) on public.shops to authenticated;
+
+-- duka_21: nightly backup. Every night at 00:17 Nairobi time each table is copied into backup.snapshots (kept 14 days).
+-- The backup schema is not exposed to the API. Admins download the newest copy with public.admin_backup().
+create extension if not exists pg_cron;
+create schema if not exists backup;
+revoke all on schema backup from public, anon, authenticated;
+create table if not exists backup.snapshots (
+  id bigserial primary key,
+  taken_at timestamptz not null default now(),
+  tbl text not null,
+  row_count bigint not null,
+  data jsonb not null
+);
+create index if not exists snapshots_taken_at on backup.snapshots (taken_at);
+revoke all on backup.snapshots from public, anon, authenticated;
+alter table backup.snapshots enable row level security;
+
+create or replace function private.take_backup() returns integer
+language plpgsql security definer set search_path = '' as $$
+declare t text; n integer := 0; ts timestamptz := now();
+begin
+  foreach t in array array['public.shops','public.shop_members','public.staff_invites','public.products','public.customers','public.sales',
+    'public.sale_items','public.debt_payments','public.expenses','public.cash_counts','public.stock_movements','public.purchases','public.suppliers',
+    'public.supplier_payments','public.layaways','public.layaway_payments','private.settings','private.subscription_payments','private.agents',
+    'private.agent_payouts','private.referral_rewards','private.admins'] loop
+    execute format('insert into backup.snapshots (taken_at, tbl, row_count, data) select $1, %L, count(*), coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from %s x', t, t) using ts;
+    n := n + 1;
+  end loop;
+  insert into backup.snapshots (taken_at, tbl, row_count, data)
+  select ts, 'auth.users', count(*), coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'email', u.email, 'phone', u.phone, 'created_at', u.created_at)), '[]'::jsonb)
+  from auth.users u;
+  delete from backup.snapshots where taken_at < now() - interval '14 days';
+  return n + 1;
+end $$;
+revoke all on function private.take_backup() from public, anon, authenticated;
+
+create or replace function public.admin_backup() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare ts timestamptz;
+begin
+  if not private.is_admin() then raise exception 'Not allowed'; end if;
+  select max(taken_at) into ts from backup.snapshots;
+  if ts is null then raise exception 'No backup yet'; end if;
+  return jsonb_build_object('app', 'Duka', 'taken_at', ts,
+    'tables', (select jsonb_object_agg(tbl, data) from backup.snapshots where taken_at = ts),
+    'rows', (select jsonb_object_agg(tbl, row_count) from backup.snapshots where taken_at = ts));
+end $$;
+revoke all on function public.admin_backup() from public, anon;
+grant execute on function public.admin_backup() to authenticated;
+
+select cron.schedule('duka-nightly-backup', '17 21 * * *', 'select private.take_backup()');

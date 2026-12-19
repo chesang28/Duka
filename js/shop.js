@@ -82,7 +82,24 @@ function statementText(){const {c,H}=S.cv,d=t=>new Date(t).toLocaleDateString('e
  if(+c.balance>0&&payLine())L.push('',payLine());
  L.push('',+c.balance>0?`*Balance: ${kes(c.balance)}*`:+c.balance<0?`Credit: ${kes(-c.balance)}`:'Balance: KES 0. Thank you!','Asante!');return L.join('\n')}
 function wa(c){let p=(c.phone||'').replace(/\D/g,'');if(p.startsWith('0'))p='254'+p.slice(1);
- return`https://wa.me/${p}?text=`+encodeURIComponent(`Hello ${c.name}, a friendly reminder that your balance at ${S.shop.name} is ${kes(c.balance)}.${payLine()?' '+payLine()+'.':''} Thank you!`)}
+ const pl=payLine(),msg=window.LANG=='sw'?`Habari ${c.name}, tunakukumbusha kwa upole kuwa deni lako ${S.shop.name} ni ${kes(c.balance)}.${pl?' '+T(pl)+'.':''} Asante!`
+  :`Hello ${c.name}, a friendly reminder that your balance at ${S.shop.name} is ${kes(c.balance)}.${pl?' '+pl+'.':''} Thank you!`;
+ return`https://wa.me/${p}?text=`+encodeURIComponent(msg)}
+// Weekly reminders: one list of everyone who owes, one tap each. Ticks are kept on this phone for the week (Monday to Sunday).
+const weekKey=()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return'duka:remind:'+S.shop.id+':'+d.toISOString().slice(0,10)};
+const remindSent=()=>lsGet(weekKey(),true)||{};
+const remindList=()=>S.customers.filter(c=>+c.balance>0).sort((a,b)=>ageDays(b)-ageDays(a)||b.balance-a.balance);
+function remindCard(home){const L=remindList();if(!L.length)return'';const sent=remindSent(),n=L.filter(c=>sent[c.customer_id]).length,mon=new Date().getDay()==1,todo=n<L.length;
+ if(home&&!(mon&&todo))return'';
+ return`<div class="card remc"><span class="pn">📒 ${mon?"It's Monday: remind who owes you":'Weekly reminders'}</span><small>${L.length} customer(s) owe ${kes(r2(L.reduce((a,c)=>a+ +c.balance,0)))}${n?` · ${n} reminded this week`:''}</small>
+ <p><button class="${mon&&todo?'p':'s'}" onclick="remindAll()">${todo?'Send reminders':'✓ All reminded · see list'}</button></p></div>`}
+function remindRows(){const sent=remindSent();return remindList().map(c=>`<div class="row"><div>${esc(c.name)}<small>${kes(c.balance)} · ${ageBadge(c)}</small></div><div class="act">${c.phone
+  ?(sent[c.customer_id]?`<button class="s" onclick="remindOne('${c.customer_id}')">✓ Sent</button>`:`<button class="p" onclick="remindOne('${c.customer_id}')">Send</button>`)
+  :`<button class="s" onclick="customerForm('${c.customer_id}',remindAll)">Add phone</button>`}</div></div>`).join('')}
+function remindAll(){closeEdit();document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>📒 Remind who owes you</h3>
+ <p class="lb">Tap Send: WhatsApp opens with a polite message and the amount. Send it, come back, tap the next one.</p><div id="reml">${remindRows()}</div>
+ <div class="m"><button class="p" onclick="closeEdit();render()">Done</button></div></div></div>`)}
+function remindOne(id){const c=S.customers.find(x=>x.customer_id==id);if(!c)return;const s=remindSent();s[id]=1;lsSet(weekKey(),s);window.open(wa(c),'_blank');const l=$('#reml');if(l)l.innerHTML=remindRows()}
 
 const UNITS=['pc','kg','g','L','ml','m','pkt','dozen','bag','box','bottle','tray'];
 function setQty(id){const u=S.products.find(p=>p.id==id).unit,q=parseFloat(prompt('Quantity in '+u+' (e.g. 0.5)',S.cart[id]));if(q>0){S.cart[id]=q;cartChanged()}}

@@ -226,3 +226,23 @@ function sellScanned(code){const p=S.products.find(x=>x.sku&&x.sku.toLowerCase()
  if(S.role=='owner'&&confirm('No product has barcode '+code+'. Add it to your stock now?'))return newFromBarcode(code);
  alert('No product has barcode '+code+'. Ask the owner to add it in Stock.')}
 
+
+// ---------- Price list for customers: WhatsApp chat or Status ----------
+// Sell prices only (never buying prices), grouped by category, with the shop's phone and M-Pesa details.
+function priceList(){closeEdit();const cats=[...new Set(S.products.map(p=>p.category||'').filter(Boolean))].sort();S.plc=S.plc||'';if(S.plIn==null)S.plIn=true;
+ document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet" style="max-height:96vh"><h3>📣 Share your prices</h3>
+ <p class="lb">Send it to customers or groups, or copy it for your WhatsApp Status. Buying prices are never included.</p>
+ ${cats.length?`<select id="plc" onchange="S.plc=this.value;plFill()"><option value="">All products</option>${cats.map(c=>`<option ${S.plc==c?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}
+ <label class="row" style="margin:4px 0;cursor:pointer"><span>Only what is in stock</span><input id="pli" type="checkbox" style="width:22px;height:22px;margin:0" ${S.plIn?'checked':''} onchange="S.plIn=this.checked;plFill()"></label>
+ <textarea id="plt" rows="10" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--card);color:var(--tx)" oninput="plCount()"></textarea><small id="plk" class="lb"></small>
+ <div class="m"><button onclick="plCopy(this)">📋 Copy</button><button class="p" onclick="window.open('https://wa.me/?text='+encodeURIComponent($('#plt').value),'_blank')">Send on WhatsApp</button></div>
+ <div class="m"><button onclick="closeEdit()">Close</button></div></div></div>`);plFill()}
+function priceText(cat,inStock){const P=S.products.filter(p=>p.active!==false&&(!cat||p.category==cat)&&(!inStock||+p.stock_qty>0)&&+p.sell_price>0),seen=new Set(),G={};
+ for(const p of P){const nm=plainText(p.name)+(p.variant?' ('+plainText(p.variant)+')':''),k=nm.toLowerCase()+'|'+p.sell_price;if(seen.has(k))continue;seen.add(k);(G[p.category||'']=G[p.category||'']||[]).push(`${pEmo(p)} ${nm}: ${kes(p.sell_price)}`)}
+ const keys=Object.keys(G).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b)),L=[`*${S.shop.name}*${cat?' · '+cat:''}`,''];
+ if(!P.length)return L.concat('(No products to show)').join('\n');
+ for(const k of keys){if(keys.length>1)L.push(`*${k||'Other'}*`);L.push(...G[k].sort((a,b)=>a.localeCompare(b)),'')}
+ const ph=S.shop.phone;if(ph)L.push(`📞 Call or WhatsApp: ${ph}`);if(payLine())L.push(payLine());return L.join('\n').trim()}
+function plFill(){const t=$('#plt');if(!t)return;t.value=priceText(S.plc,S.plIn);plCount()}
+function plCount(){const n=$('#plt').value.length;$('#plk').textContent=n>700?`${n} letters: good for chats. WhatsApp Status takes about 700, so pick one category for Status.`:`${n} letters: fits a chat or a Status.`}
+async function plCopy(btn){const t=$('#plt');try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}btn.textContent='✓ Copied';setTimeout(()=>{btn.textContent='📋 Copy'},1500)}
