@@ -1,24 +1,98 @@
 // Duka · At a glance: today's money with a goal ring, best seller, "this month Duka kept track of",
 // product pictures, confetti when the daily goal is reached, and the animated preview on the sign-in page.
 
-// ---------- Product pictures (emoji guessed from the name; English and Kiswahili) ----------
-const PEMO = [[/oil|mafuta/, '🫗'], [/sugar|sukari/, '🍬'], [/flour|unga|maize|ugali/, '🌾'], [/rice|mchele/, '🍚'], [/bread|mkate/, '🍞'],
-  [/yog|milk|maziwa|mala/, '🥛'], [/tea|chai|majani/, '🍵'], [/coffee|kahawa/, '☕'], [/salt|chumvi/, '🧂'], [/soap|sabuni|washing|detergent|omo/, '🧼'],
-  [/match|kibiriti/, '🔥'], [/egg|mayai/, '🥚'], [/soda|coke|fanta|sprite|juice|drink|water|maji/, '🥤'], [/tooth/, '🪥'], [/candle|mshumaa/, '🕯️'],
-  [/margarine|butter|blue band|kimbo/, '🧈'], [/beer|wine|whisk|vodka|gin|pombe/, '🍺'], [/cigar|sigara/, '🚬'], [/airtime|bundle|scratch/, '📱'],
-  [/battery|torch|bulb/, '🔋'], [/sweet|candy|biscuit|cookie|pipi/, '🍪'], [/meat|nyama|beef|chicken|kuku|sausage/, '🍗'], [/fish|samaki|omena/, '🐟'],
-  [/banana|ndizi/, '🍌'], [/tomato|nyanya/, '🍅'], [/onion|kitunguu/, '🧅'], [/potato|viazi/, '🥔'], [/bean|maharag|lentil|ndengu|pojo/, '🫘'],
-  [/cabbage|sukuma|spinach|kale|mboga/, '🥬'], [/apple|orange|mango|fruit|tunda/, '🍎'], [/medicine|tablet|panadol|dawa|syrup/, '💊'],
-  [/diaper|pamper|sanitary|always/, '🧷'], [/tissue|toilet/, '🧻'], [/paraffin|gas|fuel|petrol|diesel/, '⛽'], [/cement|nail|paint|hardware|msumari/, '🔨'],
-  [/suit|blazer|tuxedo/, '🤵'], [/dress|gown|rinda/, '👗'], [/sock|soksi/, '🧦'], [/trouser|jean|pant|suruali/, '👖'], [/shoe|sneaker|boot|sandal|viatu|kiatu/, '👟'], [/skirt|sketi/, '👗'], [/hat|cap|kofia/, '🧢'], [/handbag|purse|mkoba/, '👜'], [/scarf|leso|kanga|kitenge/, '🧣'], [/shirt|blouse|t-shirt|tee|top|sweater|jacket|cloth|nguo|shati/, '👕'], [/book|pen|pencil|exercise|kalamu/, '✏️'], [/noodle|spaghetti|pasta|macaroni/, '🍝'], [/lotion|vaseline|cream|jelly/, '🧴']];
-// Décor, flowers, bedding, wigs and party items. Checked first in a décor shop, last elsewhere.
-// Only emoji that older Android phones can draw (no 🪴 🪟 🪞 🪭).
-const PEMO_DECOR = [[/christmas|xmas/, '🎄'], [/flower|\brose|lily|orchi|carnation|bouquet|bonsai|wistaria|wisteria|wistna|tulip|daisy/, '💐'],
-  [/\bplants?\b|\bpalm|leaves|\bleaf|creeper/, '🌿'], [/\bvases?\b/, '🏺'], [/pillow|cushion/, '🛋️'], [/duvet|blanket|bed ?sheet|shuka|\bnets?\b|mattress/, '🛏️'],
-  [/curtain/, '🏠'], [/\bwigs?\b|hair|headband/, '💇'], [/ball?oon/, '🎈'], [/popper|confetti/, '🎉'], [/ribbon/, '🎀'], [/teddy/, '🧸'], [/basket/, '🧺'],
-  [/valentine|\bcards?\b/, '💌'], [/\bfans?\b/, '🌀'], [/mirror/, '✨'], [/crown|tiara/, '👑'], [/\brings?\b|bangle|bungle|chain|\bpins?\b|earring|necklace|jewel/, '💍'],
-  [/extension|socket/, '🔌'], [/reflector/, '🦺'], [/portrait|frame|picture/, '🖼️'], [/clock/, '⏰'], [/snow/, '❄️'], [/grape/, '🍇'], [/porch|wedding|bridal|bride/, '💒'],
-  [/spray/, '🧴'], [/gift/, '🎁']];
+// ---------- Product pictures (emoji guessed from the name; English, Kiswahili and Kenyan brand names) ----------
+// Order: the shop type's own list, then the shared list, then the category, then a picture for the shop type.
+// A product never shows the plain 📦 box. Emoji are from 2018 or older (Emoji 11); NEW11 lists the 2018 ones,
+// and phones that cannot draw them get the shop-type picture instead of an empty square.
+const PEMO_TYPE = {
+  hardware: [[/cement|ballast|\bsand\b|hardcore|stones?\b|bricks?|blocks?\b|gypsum|putty|filler|tile|grout|plaster of/, '🧱'],
+    [/nail|screw|bolt|\bnuts?\b|washer|rivet|hinge|bracket/, '🔩'], [/iron sheet|mabati|ridge|roofing|gutter|fascia|window glass|\bglass\b/, '🏠'],
+    [/timber|mbao|plywood|blockboard|\bboard|\bwood|\bpole/, '🌲'], [/steel|rebar|\by\d+\b|brc|mesh|wire|chain ?link|welding|angle line|tube\b/, '⛓️'],
+    [/paint|primer|undercoat|thinner|turpentine|varnish|crown|sadolin|basco|emulsion|gloss/, '🎨'], [/brush|roller/, '🖌️'],
+    [/pipe|pvc|\bgi\b|ppr|elbow|\btee\b|union|valve|\btaps?\b|sink|water tank|\btank/, '🚰'], [/toilet|closet|cistern/, '🚽'], [/shower/, '🚿'],
+    [/padlock|lock|\bkeys?\b/, '🔒'], [/\bdoors?\b|\bgates?\b|handle/, '🚪'], [/cable|electric|switch|socket|breaker|conduit|holder|insulation|extension/, '🔌'],
+    [/glue|silicone|adhesive|sealant/, '🧴'], [/hammer/, '🔨'], [/spanner|wrench|pliers|screwdriver/, '🔧'], [/tape measure|ruler|spirit level|level\b/, '📏'],
+    [/drill|saw|grind|cutting disc|sandpaper|sand paper|trowel|tool|ladder|rope/, '🛠️'], [/wheelbarrow|jembe|spade|shovel|panga|pick ?axe|rake|mattock/, '⛏️'],
+    [/glove/, '🧤'], [/gumboot|boot/, '👢'], [/helmet/, '⛑️'], [/mask/, '😷'], [/overall|reflector|dustcoat/, '👷']],
+  pharmacy: [[/syringe|needle|cannula|inject|vaccine|insulin|\bdrip\b|catheter|\biv\b/, '💉'], [/thermometer|bp machine|blood pressure/, '🌡️'],
+    [/test|glucometer/, '🧪'], [/bandage|gauze|plaster|elastoplast|strapping|cotton wool|first aid/, '🤕'], [/condom|durex|trust\b|kiss\b/, '🛡️'],
+    [/wheelchair|crutch|walking stick/, '♿']],
+  agrovet: [[/milk|teat|udder|milking/, '🥛'], [/seed|mbegu|seedling/, '🌱'], [/fertili|mbolea|\bdap\b|\bcan\b|npk|urea|manure|foliar|booster|nitrate|mavuno|\btsp\b/, '🌿'],
+    [/acaricide|\bticks?\b|\bdip\b|triatix|steladone|ectomin/, '🐄'], [/worm|albendazole|ivermectin|oxytet|penstrep|antibiotic|vaccine|newcastle|gumboro|inject|syringe|needle/, '💉'],
+    [/rat\b|rodent/, '🐀'], [/tsetse|\btraps?\b|pesticide|insecticide|herbicide|weed|roundup|fungicide|duduthrin|actellic|dudu|thunder|bulldock|ridomil|mancozeb|spray(?!er)/, '🐛'],
+    [/chicks\b|day.old/, '🐣'], [/layer|chick|grower|broiler|kienyeji|poultry|kuku|feeder|drinker|incubator|brooder|egg tray/, '🐔'],
+    [/dairy|cow|ng.ombe|mineral|lick|maclick|calcium|\bhay\b|silage|napier|molasses|cattle/, '🐄'], [/pig|nguruwe/, '🐖'], [/\bdog/, '🐕'], [/\bcat\b|\bcats\b/, '🐈'],
+    [/fish/, '🐟'], [/rabbit|sungura/, '🐇'], [/goat|mbuzi/, '🐐'], [/sheep|kondoo/, '🐑'], [/\bbees?\b|hive|nyuki/, '🐝'],
+    [/sprayer|knapsack|drip kit|hose|irrigation|water pipe/, '🚿'], [/jembe|panga|slasher|rake|fork|pruning|shears|wheelbarrow|chaff|spade/, '⛏️'],
+    [/gunny|sack|hermetic|pics bag|grain bag|storage bag|\bbags?\b/, '🛍️'], [/shade net|greenhouse|mulch/, '🌿'], [/feed|meal|mash|pellet/, '🐄']],
+  boutique: [[/underwear|boxer|brief|pant(y|ies)|knicker|lingerie|\bbra\b|bikini|swim/, '👙'], [/pyjama|pajama|night ?(dress|wear|gown)|sleepwear/, '👘'],
+    [/romper|bodysuit|onesie|baby|\bbibs?\b|infant/, '👶'], [/\bsuits?\b|tuxedo|waistcoat/, '🤵'], [/hoodie|sweat|cardigan|pullover|jumper|coat|jacket|blazer/, '🧥'],
+    [/necktie|\bties?\b|bow tie/, '👔'], [/hijab|abaya|buibui/, '🧕'], [/kaftan|dera|kitenge|ankara|maxi|jumpsuit|dress|gown|rinda/, '👗'], [/blouse/, '👚'],
+    [/short|chino|khaki|cargo|legging|tights|jogger|tracksuit|trouser|jean|pant|suruali|belt/, '👖'],
+    [/heel|stiletto/, '👠'], [/flat shoe|ballerina|doll shoe|pump/, '🥿'], [/slipper|flip.?flop|sandal|crocs|open shoe|patipati/, '👡'],
+    [/loafer|official|leather shoe|oxford|brogue|moccasin/, '👞'], [/boot/, '👢'], [/sneaker|converse|rubber|air ?force|jordan|vans|canvas|timberland|shoe|viatu|kiatu/, '👟'],
+    [/beanie|marvin|durag|headwrap|head ?wrap|head.?cap|bonnet/, '🧣'], [/handkerchief|hanky/, '🧣'], [/uniform/, '👕'], [/towel/, '🛀']],
+  decor: [[/christmas|xmas|tinsel|bauble/, '🎄'], [/flower|\brose|lily|orchi|carnation|bouquet|bonsai|wistaria|wisteria|wistna|tulip|daisy|corsage|boutonniere/, '💐'],
+    [/artificial grass|turf|\bplants?\b|\bpalm|leaves|\bleaf|creeper/, '🌿'], [/flower ?pot|\bpots?\b|planter|hanging basket/, '🌱'], [/\bvases?\b/, '🏺'],
+    [/pillow|cushion|throw\b/, '🛋️'], [/duvet|blanket|sheet|shuka|\bnets?\b|mattress|comforter|bed ?cover|bedding/, '🛏️'],
+    [/towel|bath ?mat|apron/, '🛀'], [/curtain|sheer|tieback|carpet|\brugs?\b|doormat|\bmats?\b/, '🏠'], [/\bwigs?\b|\bhair|headband|weave|braid|lash|wig cap/, '💇'], [/ball?oon/, '🎈'],
+    [/popper|confetti|banner|garland|bunting/, '🎉'], [/ribbon|\bsash\b/, '🎀'], [/teddy/, '🧸'], [/basket|hamper/, '🧺'], [/valentine|\bcards?\b/, '💌'], [/\bfans?\b/, '🌀'],
+    [/mirror/, '✨'], [/crown|tiara/, '👑'], [/extension|socket/, '🔌'], [/reflector/, '👷'], [/portrait|frame|picture|wall art|painting|sticker/, '🖼️'],
+    [/clock/, '⏰'], [/snow/, '❄️'], [/\bstars?\b/, '⭐'], [/grape/, '🍇'], [/porch|wedding|bridal|bride|veil/, '💒'], [/light|lamp|chandelier|bulb/, '💡'],
+    [/sculpture|figurine|statue|ornament/, '🗿'], [/candle/, '🕯️'], [/tray|coaster|placemat|napkin|table ?(cloth|runner)|bowl|plate/, '🍽️'],
+    [/shower/, '🚿'], [/cabinet|shelf|drawer/, '🗄️'], [/wrapping|gift/, '🎁'], [/spray/, '🧴']]
+};
+PEMO_TYPE.other = [];
+// Shared by every shop type. More specific words come before general ones ("shoe polish" before "shoe").
+const PEMO = [[/engine oil|brake|\bgear oil|motor oil/, '⛽'], [/shoe polish|kiwi\b/, '👞'], [/chair|\bstools?\b|sofa|furniture|\btables?\b(?! ?(cloth|runner|salt|spoon))/, '💺'], [/rat poison|\brats?\b|rodent/, '🐀'], [/insecticide|doom|mosquito coil|\bcoil\b|pesticide|dudu|baygon|raid\b/, '🐜'],
+  [/toilet (paper|roll)|tissue|serviette|napkin|kitchen (towel|roll)/, '🧻'], [/toilet seat/, '🚽'], [/phone charger|charger|power ?bank/, '🔌'],
+  [/earphone|headphone|earpiece/, '🎧'], [/phone|screen protector|sim ?card|airtime|bundle|scratch|m-?pesa|credit\b/, '📱'], [/memory card|flash ?dis[ck]|usb/, '💾'],
+  [/laptop|computer/, '💻'], [/\bmouse\b/, '🖱️'], [/keyboard/, '⌨️'], [/\btv\b|television|decoder/, '📺'], [/remote/, '📡'], [/radio/, '📻'], [/speaker|woofer/, '🔊'],
+  [/\bhair|relaxer/, '💇'], [/baby formula|formula|lactogen|\bnan\b|cerelac|feeding bottle|gripe/, '🍼'],
+  [/diaper|pamper|huggies|softcare|molfix/, '🚼'], [/scour|steel wool|sponge|sufuria brush/, '🧽'], [/sanitary|always|\bpads?\b|kotex/, '🌸'],
+  [/ketchup|tomato (sauce|paste)|\bsauce|\bpaste\b|tinned|canned|baked beans/, '🥫'], [/peanut butter|\bjam\b|honey|asali/, '🍯'],
+  [/cooking fat|kasuku|kimbo|cowboy|\bfat\b|margarine|butter|blue band|prestige/, '🍳'], [/\boil|mafuta|elianto|golden fry|fresh fri|rina|salit/, '🌻'],
+  [/sugar|sukari|kabras|mumias/, '🍬'], [/flour|unga|\batta\b|ngano|jogoo|pembe|soko\b|ajab|\bexe\b|hostess|porridge|\buji\b/, '🌾'], [/rice|mchele|pishori|basmati/, '🍚'],
+  [/bread|\bloaf\b|supaloaf|mkate|festive|toast/, '🍞'], [/chapati|pancake/, '🥞'], [/mandazi|doughnut|donut|cake|muffin|bun\b|scone/, '🍩'],
+  [/yog|milk|maziwa|mala\b|lala\b|brookside|ilara|tuzo|fresha/, '🥛'], [/\btea\b|\bchai\b|ketepa|majani|kericho gold/, '🍵'], [/coffee|kahawa|nescafe|africafe/, '☕'],
+  [/cocoa|milo|chocolate|cadbury|drinking choc/, '🍫'], [/salt|chumvi|kensalt/, '🧂'], [/spice|masala|curry|pilau|royco|mchuzi|soup|cube/, '🍲'],
+  [/bleach|jik|harpic|dettol|savlon|antiseptic|disinfect|sanitizer|softener|downy|toilet clean/, '🧴'],
+  [/soap|sabuni|washing|detergent|\bomo\b|ariel|sunlight|toss|geisha|menengai|white star|ushindi|imperial|panga soap|msafi/, '🧼'],
+  [/match|lighter|kibiriti|charcoal|makaa|firewood|kuni|briquette/, '🔥'], [/egg|mayai/, '🥚'],
+  [/\bwater\b|\bmaji\b|dasani|keringet|aquamist|highlands/, '💧'], [/soda|coke|coca|pepsi|fanta|sprite|krest|stoney|minute maid|delmonte|del monte|juice|drink|red ?bull|monster|predator|power play|quencher|squash|afia/, '🥤'],
+  [/tooth|colgate|close ?up|aquafresh|whitedent|mouthwash/, '🦷'], [/candle|mshumaa/, '🕯️'],
+  [/beer|tusker|guinness|pilsner|white ?cap|balozi|wine|whisk|vodka|\bgin\b|brandy|\brum\b|pombe|kenya cane|chrome|smirnoff|keg/, '🍺'],
+  [/cigar|sigara|sportsman|embassy|rooster|dunhill|tobacco|ugoro/, '🚬'], [/bulb|light|lamp/, '💡'], [/battery|batteries|torch|tochi/, '🔋'],
+  [/biscuit|cookie|marie|nuvita|digestive|cracker/, '🍪'], [/crisp|krackles|chips|popcorn/, '🍟'], [/\bsweets?\b(?! potato)|candy|pipi|big g|chewing|gum\b|glucose|lollipop|toffee|mints?\b/, '🍬'],
+  [/sausage|smokie|hot ?dog/, '🌭'], [/meat|nyama|beef|chicken|kuku|mutton|goat meat|pork/, '🍗'], [/fish|samaki|omena|dagaa|tilapia|sardine|tuna/, '🐟'],
+  [/banana|ndizi/, '🍌'], [/tomato|nyanya/, '🍅'], [/pilipili|chil+i|pepper/, '🌶️'], [/carrot/, '🥕'], [/avocado|parachichi/, '🥑'],
+  [/onion|kitunguu|garlic|ginger|tangawizi|dhania|coriander|\bherbs?\b/, '🥗'], [/sweet potato|viazi vitamu/, '🍠'], [/potato|viazi|cassava|muhogo|nduma|arrow ?root|yam/, '🥔'],
+  [/bean|maharag|lentil|ndengu|pojo|gram|githeri|soya|peas|kamande|mbaazi|njahi/, '🍲'], [/peanut|njugu|groundnut|cashew|\bnuts\b/, '🥜'],
+  [/cabbage|sukuma|spinach|\bkale\b|mboga|managu|terere|lettuce|kunde/, '🥬'], [/maize|mahindi|corn\b|cornflakes/, '🌽'], [/pineapple|nanasi/, '🍍'],
+  [/watermelon|tikiti/, '🍉'], [/lemon|lime|ndimu/, '🍋'], [/pawpaw|papaya|melon/, '🍈'], [/orange|chungwa|tangerine/, '🍊'], [/apple|mango|embe|fruit|tunda|passion|guava/, '🍎'],
+  [/noodle|indomie|spaghetti|pasta|macaroni/, '🍝'], [/weetabix|cereal|oats|muesli/, '🥣'], [/baking|yeast|icing|custard/, '🍰'],
+  [/ice ?cream/, '🍦'], [/cough|syrup|benylin|tricohist|\bors\b|drops?\b|calamine|lotion|vaseline|jelly|cream|nivea|rexona|deodorant|roll.?on|perfume|body spray|spirit|peroxide|iodine|ointment|\bgel\b|balm|vicks|robb|deep heat|canesten|hydrocortisone|inhaler|nasal|spray/, '🧴'],
+  [/medicine|dawa|tablet|capsule|\bpills?\b|panadol|paracetamol|ibuprofen|brufen|amoxi|augmentin|flagyl|metronid|cetirizine|piriton|antacid|\beno\b|gaviscon|zinc|vitamin|multivit|folic|ranferon|coartem|malaria|duocot|septrin|cipro|doxy|azithro|omepra|diclo|mara moja|hedex|betapyn|metformin|\bp2\b|postinor|contracep|family planning|strepsils|lozenge|suppositor|\d+ ?mg\b|antibiotic|painkiller/, '💊'],
+  [/syringe|needle|inject|vaccine|insulin/, '💉'], [/thermometer/, '🌡️'], [/bandage|gauze|plaster|cotton wool|first aid/, '🤕'], [/condom|durex/, '🛡️'], [/face mask|\bmasks?\b/, '😷'],
+  [/razor|shav|blade/, '💈'], [/manicure|pedicure|nail polish|cutex/, '💅'], [/haircut|barber|braiding|salon/, '💇'],
+  [/broom|mop|ufagio|brush/, '🧹'], [/scour|steel wool|sponge|sufuria brush/, '🧽'], [/hanger|peg/, '🧷'],
+  [/sufuria|\bpans?\b|cooker|jiko|frying/, '🍳'], [/thermos|flask|kettle|\bjug\b/, '☕'], [/sunglass|spectacle/, '🕶️'], [/\bcups?\b|mug|plate|spoon|fork|knife|bowl|glass|sahani|kikombe|cutlery/, '🍽️'],
+  [/bucket|basin|jerry ?can|karai|ndoo|\bdrum\b|container/, '🛢️'], [/paraffin|\bgas\b|fuel|petrol|diesel|k-?gas|pro ?gas|meko|engine oil|brake fluid/, '⛽'],
+  [/cement|nail|paint|hardware|msumari/, '🔨'],
+  [/\bsuits?\b|blazer|tuxedo/, '🤵'], [/dress|gown|rinda|skirt|sketi/, '👗'], [/sock|soksi/, '🧦'], [/glove/, '🧤'], [/underwear|boxer|brief|bra\b|lingerie|pant(y|ies)/, '👙'],
+  [/trouser|jean|pant|suruali|short|belt/, '👖'], [/heel/, '👠'], [/slipper|sandal|flip.?flop|crocs/, '👡'], [/boot/, '👢'], [/shoe|sneaker|viatu|kiatu/, '👟'],
+  [/\bhats?\b|\bcaps?\b|kofia/, '🧢'], [/handbag|purse|mkoba|clutch/, '👜'], [/wallet/, '👛'], [/backpack|school bag/, '🎒'], [/suitcase|luggage/, '💼'], [/\bbags?\b/, '👜'],
+  [/scarf|leso|kanga|kitenge|hijab/, '🧣'], [/jacket|coat|sweater|hoodie|cardigan/, '🧥'], [/necktie|\bties?\b/, '👔'], [/blouse/, '👚'],
+  [/shirt|t-shirt|\btees?\b|\btops?\b|\bvests?\b|polo|cloth|nguo|shati|uniform/, '👕'], [/watch/, '⌚'], [/sunglass|spectacle/, '🕶️'],
+  [/\brings?\b|bangle|bungle|chain|cufflink|earring|necklace|bracelet|jewel|pendant/, '💍'],
+  [/exercise book|\bbooks?\b|notebook|daftari|diary/, '📒'], [/\bpens?\b|biro|pencil|kalamu|crayon|marker|ruler|rubber|sharpener/, '✏️'], [/envelope|bahasha/, '✉️'],
+  [/photocopy|print|lamination|typing|scan|ream|\bpaper\b|toner|\bink\b/, '📄'], [/passport photo|photo|camera/, '📷'], [/calculator/, '🔢'], [/stapler|paper clip|pin\b/, '📎'], [/file|folder/, '📁'],
+  [/toy car|\bcar\b|car wash/, '🚗'], [/bicycle|bike|spoke|sprocket|\btyre|\btube\b|motorbike|boda/, '🚲'], [/helmet/, '⛑️'], [/ball\b|football/, '⚽'],
+  [/doll|toy|teddy/, '🧸'], [/game|playstation|console/, '🎮'], [/movie|film|dvd/, '🎬'], [/music|song|cd\b/, '🎵'], [/gift/, '🎁'], [/towel/, '🛀']];
+// Emoji 11 (2018) characters used above; old phones that cannot draw them get the shop-type picture.
+const NEW11 = ['🧱', '🧴', '🧪', '🧸', '🧺', '🧻', '🦷', '🧂', '🧼', '🥬', '🥿', '🧹', '🧽', '🧷'];
+const TYPE_EMO = { general: '🛒', hardware: '🔧', boutique: '🛍️', pharmacy: '💊', agrovet: '🌱', decor: '🏵️', other: '🏷️' };
 // Fancy-font letters some phone keyboards type (𝑃𝑖𝑙𝑙𝑜𝑤, 𝐁𝐨𝐥𝐝, ℎ) look like normal letters but are not, so search and
 // pictures miss them and some phones draw them as boxes. plainText turns them into normal letters; fold also drops
 // accents (décor → decor) and case, for searching only.
@@ -27,8 +101,25 @@ const plainText = (t) => { const s = String(t ?? ''); return FANCY.test(s) ? s.n
 const fold = (t) => String(t ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // Every word typed must be found; "covers" also finds "cover", "pillows" finds "pillow".
 const matches = (hay, q) => { const h = fold(hay); return fold(q).split(/\s+/).filter(Boolean).every((w) => h.includes(w) || (w.length > 3 && /s$/.test(w) && h.includes(w.slice(0, -1)))); };
-const pEmo = (p) => { const n = fold(p && p.name), L = S.shop && S.shop.type == 'decor' ? [...PEMO_DECOR, ...PEMO] : [...PEMO, ...PEMO_DECOR];
-  const f = L.find(([r]) => r.test(n)); return f ? f[1] : '📦'; };
+// Can this phone draw 2018 emoji? A colour emoji has coloured pixels; an empty square is one flat colour.
+let EMO11 = null;
+const emo11 = () => {
+  if (EMO11 !== null) return EMO11;
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d');
+    x.textBaseline = 'top'; x.font = '18px sans-serif'; x.fillText('🧴', 0, 0); const d = x.getImageData(0, 0, 24, 24).data; EMO11 = false;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 100 && (Math.abs(d[i] - d[i + 1]) > 40 || Math.abs(d[i + 1] - d[i + 2]) > 40)) { EMO11 = true; break; }
+  } catch (e) { EMO11 = true; }
+  return EMO11;
+};
+const PEMO_ORDER = {};
+const emoLists = (type) => PEMO_ORDER[type] || (PEMO_ORDER[type] = [PEMO_TYPE[type] || [], PEMO, ...Object.keys(PEMO_TYPE).filter((k) => k != type).map((k) => PEMO_TYPE[k])]);
+const emoFor = (txt, type) => { const n = fold(txt); if (!n) return null; for (const L of emoLists(type)) { const f = L.find(([r]) => r.test(n)); if (f) return f[1]; } return null; };
+const pEmo = (p) => {
+  const type = (S.shop && S.shop.type) || 'general', fb = TYPE_EMO[type] || '🏷️';
+  const e = emoFor(p && p.name, type) || emoFor(p && p.category, type) || fb;
+  return NEW11.includes(e) && !emo11() ? fb : e;
+};
 // Colours: a small dot when a colour word is in the name or the colour/size.
 const COLS = { black: '#111', nyeusi: '#111', white: '#fff', nyeupe: '#fff', grey: '#8a8a8a', gray: '#8a8a8a', kijivu: '#8a8a8a', red: '#d32f2f', nyekundu: '#d32f2f',
   maroon: '#7b1e2b', blue: '#2563eb', bluu: '#2563eb', navy: '#1e2a5a', green: '#16a34a', kijani: '#16a34a', yellow: '#eab308', njano: '#eab308', orange: '#f97316',
