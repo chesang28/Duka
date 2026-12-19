@@ -37,8 +37,14 @@ const R = []; const check = (n, ok, x = '') => R.push(`${ok ? 'PASS' : 'FAIL'}  
 
   await page.evaluate(() => { S.role = 'owner'; S.perms = null; S.products[0].buy_price = 0; S.products[1].buy_price = 0; render(); });
   check('owner sees how many have no buying price', /2 products have no buying price/.test(await page.locator('.nobuy').innerText().catch(() => '')));
-  await page.click('.nobuy button'); await page.waitForTimeout(100);
+  await page.click('.nobuy button:has-text("Show them")'); await page.waitForTimeout(100);
   check('Show them puts them first', await page.evaluate(() => S.ss == 'nobuy'));
+  await page.evaluate(() => { S.products[0].sell_price = 900; S.products[1].sell_price = 50; buyFill(); }); await page.waitForSelector('.bf');
+  const ids = await page.locator('.bf').evaluateAll((l) => l.map((i) => i.dataset.id));
+  check('fill screen lists items with no buying price, dearest first', ids.length === 2 && await page.evaluate((i) => S.products.find((p) => p.id == i[0]).sell_price == 900, ids));
+  await page.locator('.bf').first().fill('600'); await page.click('.sheet button:has-text("Save")'); await page.waitForTimeout(400);
+  check('typed buying price saved', await page.evaluate((i) => +S.products.find((p) => p.id == i[0]).buy_price == 600, ids));
+  check('price sorts offered', await page.evaluate(() => { S.ss = 'phi'; const a = stockList(); S.ss = 'plo'; const b = stockList(); S.ss = 'name'; return a != b; }));
   check('no JavaScript errors', errs.length === 0, errs.join(' | '));
   console.log(R.join('\n')); await b.close(); if (R.some((l) => l.startsWith('FAIL'))) process.exitCode = 1;
 })().catch((e) => { console.log(R.join('\n')); console.log('CRASH', e.message.split('\n')[0]); process.exit(1); });

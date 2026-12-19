@@ -3,6 +3,11 @@
 // and shop names) is left alone because it only matches whole, known phrases.
 (function () {
   const SW = {
+    "✍️ Fill in buying prices": "✍️ Jaza bei za kununua",
+    "Fill in buying prices": "Jaza bei za kununua",
+    "Most expensive first. Leave a box empty to do it later.": "Za bei ghali kwanza. Acha kisanduku wazi ujaze baadaye.",
+    "Price: highest first": "Bei: ya juu kwanza",
+    "Price: lowest first": "Bei: ya chini kwanza",
     "New products get the quantity in the file. For products you already have, use Stock-take to change the count.": "Bidhaa mpya zinapata idadi iliyo kwenye faili. Kwa bidhaa ulizo nazo tayari, tumia Hesabu ya stoo kubadilisha idadi.",
     "To add stock tap + Stock. To correct a count use Stock-take. Both are recorded for the owner.": "Kuongeza stoo gusa + Stoo. Kurekebisha idadi tumia Hesabu ya stoo. Vyote vinarekodiwa kwa mwenye duka.",
     "Staff change stock with Delivery or Stock count, so it is recorded. Ask the owner to change the number directly.": "Wafanyakazi wabadilishe stoo kwa Mzigo mpya au Hesabu ya stoo ili irekodiwe. Mwombe mwenye duka abadilishe idadi moja kwa moja.",
@@ -214,6 +219,8 @@
     'Type your email first, then tap Forgot password': 'Andika barua pepe kwanza, kisha bonyeza Umesahau nenosiri',
   };
   const RX = [
+    [/^Sells at (.+) · (.+) in stock$/, 'Inauzwa $1 · $2 kwenye stoo'],
+    [/^✓ (\d+) buying prices? saved$/, '✓ Bei $1 za kununua zimehifadhiwa'],
     [/^⚠ (\d+) products have no buying price$/, '⚠ Bidhaa $1 hazina bei ya kununua'],
     [/^⚠ 1 product has no buying price$/, '⚠ Bidhaa 1 haina bei ya kununua'],
     [/^Saved (\d{4}-\d\d-\d\d)$/, 'Imehifadhiwa $1'],
