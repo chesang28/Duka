@@ -54,7 +54,7 @@ function payMixR(R){const x={cash:+R.cash_sales,mpesa:+R.mpesa_sales,debt:+R.new
 function trendChart(R){const[f,t]=periodRange(),n=dSpan(f,t);if(n==1)return chart7();if(n>62)return'';
  const m={};(R.by_day||[]).forEach(d=>m[d.day]=+d.sales);const days=[];for(let i=0;i<n;i++)days.push(dAdd(f,i));
  const v=days.map(d=>m[d]||0),mx=Math.max(1,...v),lab=x=>x?(x>=1000?(x/1000).toFixed(1)+'k':Math.round(x)):'';
- return`<h3>Sales by day</h3><div class="bars">${days.map((d,i)=>`<div class="bar">${n<=10?`<small>${lab(v[i])}</small>`:''}<i style="height:${Math.max(3,Math.round(v[i]/mx*56))}px"></i><small>${n<=8?wkday(d):d.slice(8)}</small></div>`).join('')}</div>`}
+ return`<h3>Sales by day</h3><div class="bars">${days.map((d,i)=>`<div class="bar">${n<=10?`<small>${lab(v[i])}</small>`:''}<i style="height:${Math.max(3,Math.round(v[i]/mx*56))}px"></i><small>${n<=8?wkday(d):n<=14||i%5==0||i==n-1?+d.slice(8):'&nbsp;'}</small></div>`).join('')}</div>`}
 function topItems(R){const t=(R.top_items||[]).slice(0,5);if(!t.length)return'';
  return`<h3>Top sellers</h3>${t.map((x,i)=>`<div class="row"><div>${i+1}. ${esc(x.name)}<small>${fq(x.qty)} sold · profit ${kes(r2(x.profit))}</small></div><b>${kes(r2(x.revenue))}</b></div>`).join('')}`}
 function staffSales(R){if(S.role!='owner'||!(R.by_staff||[]).length)return'';const nm=u=>u==S.uid?'You':who(((S.team||[]).find(x=>x.user_id==u)||{}).email)||'Staff';
