@@ -55,9 +55,12 @@ const R=[];const check=(n,ok,x='')=>R.push(`${ok?'PASS':'FAIL'}  ${n}${x?'  ('+x
  check('statement text',/Statement for Jane Wanjiku/.test(stmt)&&/Balance: KES 800/.test(stmt),stmt.split('\n').slice(3,6).join(' / '));
  await page.screenshot({path:OUT+'debt-2-customer.png'});
  // Record payment via form
- await page.click('button:has-text("Record payment")');
- await page.fill('#pa','500');await page.click('#pmm');await page.fill('#pcode','qwe123');
- check('payment preview new balance',/New balance:\s*KES 300/.test(await page.locator('#pd').innerText()));
+ await page.click('.sheet button:has-text("Record payment")');
+ await page.waitForSelector('.modal h3:has-text("Payment ·")');await page.waitForTimeout(100); // the sheet focuses the amount box 50 ms after opening
+ await page.fill('#pa','500');await page.waitForFunction(()=>/New balance/.test((document.getElementById('pd')||{}).textContent||''),null,{timeout:5000}).catch(()=>{});
+ await page.click('#pmm');await page.waitForSelector('#pcode',{state:'visible'});await page.fill('#pcode','qwe123');
+ const pdTxt=await page.locator('#pd').innerText();
+ check('payment preview new balance',/New balance:\s*KES 300/.test(pdTxt),/New balance:\s*KES 300/.test(pdTxt)?'':JSON.stringify({pd:pdTxt,pa:await page.inputValue('#pa'),method:await page.evaluate(()=>S.pm),sheets:await page.locator('.modal h3').allInnerTexts()}));
  await page.screenshot({path:OUT+'debt-3-payment.png'});
  await page.click('button:has-text("Save payment")');await page.waitForSelector('text=Payment saved');
  const rc=await page.locator('.rc').innerText();
