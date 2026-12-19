@@ -31,7 +31,7 @@ const VIEWS={
 // Tap anywhere on a product to add it.
 // Sell: products as picture tiles; a tile shows how many are already in the cart.
 function plist(){const q=S.q;return S.products.filter(p=>matches(p.name+' '+(p.variant||'')+' '+(p.category||'')+' '+(p.sku||''),q)).map(p=>{const n=S.cart[p.id],low=p.stock_qty<=p.low_stock_at;
- return`<div class="row tap pt${n?' in':''}" onclick="add('${p.id}')">${n?`<b class="qn">${fq(n)}</b>`:''}<i class="pe">${pEmo(p)}</i><span class="ptn">${esc(p.name)}${p.variant?`<span class="pvr">${cdot(p.variant)}${esc(p.variant)}</span>`:cdot(p.name)}</span><b class="ptp">${kes(p.sell_price)}<small>/${esc(p.unit)}</small></b><small class="${low?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</small></div>`}).join('')||'<p>No products. Add some in Stock.</p>'}
+ return`<div class="row tap pt${n?' in':''}" onclick="tapAdd('${p.id}')">${n?`<b class="qn">${fq(n)}</b><button class="qm" aria-label="Remove one" onclick="event.stopPropagation();tapDec('${p.id}')">−</button>`:''}<i class="pe">${pEmo(p)}</i><span class="ptn">${esc(p.name)}${p.variant?`<span class="pvr">${cdot(p.variant)}${esc(p.variant)}</span>`:cdot(p.name)}</span><b class="ptp">${kes(p.sell_price)}<small>/${esc(p.unit)}</small></b><small class="${low?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</small></div>`}).join('')||'<p>No products. Add some in Stock.</p>'}
 // After any cart change: redraw the cart and the tiles' counts.
 function cartChanged(){$('#cart').innerHTML=cartView();const pl=$('#pl');if(pl)pl.innerHTML=plist()}
 // Loose goods sold by weight, volume or length get quick amounts and "sell by money".
@@ -63,6 +63,16 @@ function cartView(){const e=Object.entries(S.cart);if(!e.length){S.disc=null;ret
 function changeText(){const g=+S.given,t=total();if(!g)return'<small>Change</small>';
  return g<t?`<small class="low">Short by ${kes(r2(t-g))}</small>`:`<small>Change</small><b style="font-size:18px">${kes(r2(g-t))}</b>`}
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;d.setAttribute('data-nt','');document.body.appendChild(d);setTimeout(()=>d.remove(),1100)}
+// Phones sometimes count the touch that stops a scroll as a tap. A tap is ignored when the finger moved, or when it
+// landed while the list was still gliding from a swipe. Only scrolling caused by a finger counts (not the page
+// shifting after an item is added), so quick taps on the same product still add every time.
+let lastSwipe=0,lastScroll=0,touch=null;
+addEventListener('scroll',()=>{if(Date.now()-lastSwipe<2500)lastScroll=Date.now()},{passive:true,capture:true});
+addEventListener('touchstart',(e)=>{const t=e.touches[0];touch={x:t.clientX,y:t.clientY,scrolling:Date.now()-lastScroll<150,moved:false}},{passive:true});
+addEventListener('touchmove',(e)=>{const t=e.touches[0];lastSwipe=Date.now();if(touch&&(Math.abs(t.clientX-touch.x)>10||Math.abs(t.clientY-touch.y)>10))touch.moved=true},{passive:true});
+const realTap=()=>!(touch&&(touch.moved||touch.scrolling));
+function tapAdd(id){if(realTap())add(id)}
+function tapDec(id){if(realTap()){dec(id);const p=S.products.find(x=>x.id==id);toast('− '+p.name+(S.cart[id]?' · '+fq(S.cart[id])+' '+p.unit:' removed'))}}
 function add(id,inCart){const p=S.products.find(x=>x.id==id),step=p.unit=='g'||p.unit=='ml'?100:1;
  S.cart[id]=rq((S.cart[id]||0)+step);cartChanged();
  if(!inCart){toast('✓ '+p.name+' · '+fq(S.cart[id])+' '+p.unit);try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}}}

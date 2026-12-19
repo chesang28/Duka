@@ -64,10 +64,10 @@ if('serviceWorker' in navigator){
   setInterval(chk,30*60e3);document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')chk()});addEventListener('online',chk)}).catch(()=>{}));
  let hadController=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadController){hadController=true;return}
-  const busy=Object.keys(S.cart||{}).length||document.querySelector('.modal');
-  if(!busy)location.reload();else{S.updateReady=true;showUpdateBar()}})}
+  S.updateReady=true;showUpdateBar()})}
 // Busy (cart or form open): offer the update instead of reloading under the user's hands.
 function showUpdateBar(){if(document.getElementById('upd'))return;document.body.insertAdjacentHTML('beforeend','<button id="upd" class="p" onclick="location.reload()">✨ New version ready: tap to update</button>')}
-setInterval(()=>{if(S.updateReady&&!Object.keys(S.cart||{}).length&&!document.querySelector('.modal'))location.reload()},15000);
+// A new version loads while the app is in the background (phone locked or another app open), never while someone is using it.
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'&&S.updateReady&&!Object.keys(S.cart||{}).length&&!document.querySelector('.modal'))location.reload()});
 
 boot();

@@ -28,6 +28,22 @@ const R = []; const check = (n, ok, x = '') => R.push(`${ok ? 'PASS' : 'FAIL'}  
   check('Back closes a More page first', await page.evaluate(() => !S.mp && S.tab == 'more'));
   await back();
   check('then back to Sell', await tab() == 'sell');
+  const url0 = page.url(); await back();
+  check('Back on Sell: stays in Duka and says press again', page.url() === url0 && await tab() == 'sell' && await page.locator('.toast', { hasText: 'Press Back again' }).count() === 1);
+  await page.evaluate(() => { backAt = 0; }); // reset so the rest of the test is not leaving
+
+  // Scrolling never adds products; tiles in the cart have a − button
+  await page.evaluate(() => { S.cart = {}; go('sell'); }); await page.waitForTimeout(200);
+  const pid = await page.evaluate(() => S.products[0].id);
+  await page.evaluate((id) => { touch = { scrolling: true, moved: false }; tapAdd(id); }, pid);
+  check('tap that stops a gliding list does not add', await page.evaluate((id) => !S.cart[id], pid));
+  await page.evaluate((id) => { touch = { scrolling: false, moved: true }; tapAdd(id); }, pid);
+  check('a moving finger does not add', await page.evaluate((id) => !S.cart[id], pid));
+  await page.evaluate(() => { touch = null; }); await page.waitForTimeout(250);
+  await page.locator('#pl .pt').first().click();
+  check('a real tap adds', await page.evaluate((id) => S.cart[id] === 1, pid));
+  await page.locator('#pl .pt .qm').first().click();
+  check('− on the tile removes it without scrolling to the cart', await page.evaluate((id) => !S.cart[id], pid) && await page.locator('#pl .pt .qm').count() === 0);
 
   await page.evaluate(() => { S.shop.type = 'decor';
     S.products.push({ id: 'fx1', shop_id: S.shop.id, name: plainText('𝑃𝑖𝑙𝑙𝑜𝑤 covers'), unit: 'pc', buy_price: 100, sell_price: 300, stock_qty: 5, low_stock_at: 1, active: true },
