@@ -12,13 +12,15 @@ function shopForm(){const h=S.shop;closeEdit();document.body.insertAdjacentHTML(
  <label class="lb">How customers pay you by M-Pesa</label><select id="sft" onchange="$('#sfa').style.display=this.value=='paybill'?'':'none';$('#sfnw').style.display=this.value?'':'none'">
   <option value="">Not set</option><option value="till" ${h.pay_type=='till'?'selected':''}>Till number (Buy Goods)</option><option value="paybill" ${h.pay_type=='paybill'?'selected':''}>Paybill</option><option value="phone" ${h.pay_type=='phone'?'selected':''}>Send Money to a phone</option></select>
  <div id="sfnw" style="${h.pay_type?'':'display:none'}"><input id="sfm" inputmode="numeric" placeholder="Number" value="${esc(h.pay_number||'')}"><input id="sfa" placeholder="Account number (Paybill)" value="${esc(h.pay_account||'')}" style="${h.pay_type=='paybill'?'':'display:none'}"></div>
+ <label class="lb">Boss's WhatsApp number (staff send the closing summary here)</label><input id="sfb" type="tel" inputmode="tel" placeholder="0712 345 678" value="${h.boss_whatsapp?'0'+h.boss_whatsapp.slice(3):''}" maxlength="20">
  <label class="lb">Message at the bottom of receipts</label><input id="sff" maxlength="200" placeholder="Asante! Thank you." value="${esc(h.receipt_footer||'')}">
  <label class="lb">KRA PIN (printed on receipts)</label><input id="sfk" placeholder="P051234567X" value="${esc(h.kra_pin||'')}" style="text-transform:uppercase">
  <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="saveShop(this)">Save</button></div></div></div>`)}
 async function saveShop(btn){const n=$('#sfn').value.trim(),t=$('#sft').value,num=$('#sfm').value.replace(/\D/g,''),k=$('#sfk').value.trim().toUpperCase();
  if(!n)return alert('Enter the shop name');if(t&&!/^\d{5,12}$/.test(num))return alert('Enter the M-Pesa number (5 to 12 digits)');
  if(k&&!/^[A-Z]\d{9}[A-Z]$/.test(k))return alert('A KRA PIN looks like P051234567X');
- const u={name:n,phone:$('#sfp').value.trim()||null,pay_type:t||null,pay_number:t?num:null,pay_account:t=='paybill'?($('#sfa').value.trim()||null):null,receipt_footer:$('#sff').value.trim()||null,kra_pin:k||null};
+ const bw=$('#sfb').value.trim(),bm=bw?toMsisdn(bw):null;if(bw&&!bm)return alert("Enter the boss's WhatsApp number like 0712 345 678");
+ const u={name:n,phone:$('#sfp').value.trim()||null,pay_type:t||null,pay_number:t?num:null,pay_account:t=='paybill'?($('#sfa').value.trim()||null):null,receipt_footer:$('#sff').value.trim()||null,kra_pin:k||null,boss_whatsapp:bm};
  btn.disabled=true;const {error}=await sb.from('shops').update(u).eq('id',S.shop.id);if(error){btn.disabled=false;return alert(error.message)}
  Object.assign(S.shop,u);const m=(S.members||[]).find(x=>x.shops.id==S.shop.id);if(m)Object.assign(m.shops,u);saveCache();closeEdit();render();toast('✓ Saved')}
 function testPrint(){showReceipt({id:'TEST0000-0000',test:true,created_at:new Date().toISOString(),total:360,paid:360,method:'cash',

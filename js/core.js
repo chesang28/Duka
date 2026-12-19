@@ -149,7 +149,7 @@ async function boot(){
   if(!navigator.onLine)throw new Error('offline');
   await sb.rpc('claim_invites');
   const [ad,st,mb]=await Promise.all([sb.rpc('am_i_admin'),sb.rpc('app_settings'),
-   sb.from('shop_members').select('role,shops(id,name,phone,paid_until,type,plan,parent_id,referral_code,kra_pin,pay_type,pay_number,pay_account,receipt_footer,deletion_requested_at,ui_mode)').eq('user_id',S.uid)]);
+   sb.from('shop_members').select('role,shops(id,name,phone,paid_until,type,plan,parent_id,referral_code,kra_pin,pay_type,pay_number,pay_account,receipt_footer,deletion_requested_at,ui_mode,boss_whatsapp)').eq('user_id',S.uid)]);
   if(mb.error)throw mb.error;
   S.admin=ad.data===true;S.settings=st.data||{};
   S.members=(mb.data||[]).filter(m=>m.shops).sort((a,b)=>(a.shops.parent_id?1:0)-(b.shops.parent_id?1:0)||a.shops.name.localeCompare(b.shops.name));

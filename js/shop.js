@@ -246,17 +246,24 @@ function chart7(){const days=[];for(let i=6;i>=0;i--)days.push(soon(-i));
  const wd=d=>new Date(d+'T12:00:00').toLocaleDateString('en-KE',{weekday:'short'});
  const lab=n=>n?(n>=1000?(n/1000).toFixed(1)+'k':Math.round(n)):'';
  return`<h3>Last 7 days</h3><div class="bars">${days.map((d,i)=>`<div class="bar"><small>${lab(v[i])}</small><i style="height:${Math.max(3,Math.round(v[i]/mx*56))}px;${d==today()?'':'opacity:.6'}"></i><small>${wd(d)}</small></div>`).join('')}</div><p class="lb">Week: sales ${kes(v.reduce((a,b)=>a+b,0))} · profit ${kes(S.days.reduce((a,x)=>a+ +x.profit_estimate,0))}</p>`}
+// Closing summary: staff send it straight to the boss's WhatsApp (Settings > Shop details), owners pick who gets it.
+const bossNum=()=>S.shop&&(S.shop.boss_whatsapp||toMsisdn(S.shop.phone))||null;
+const toBoss=()=>S.role=='staff'&&!!bossNum();
 function summaryText(){const R=S.rep||{},[f,t]=periodRange(),P=S.repPrev,[, ,lbl]=prevRange();
  const when=f==t?dLabel(f):dLabel(f)+' – '+dLabel(t),p=pct(+R.sales_total,P&&+P.sales_total);
  const L=[`*${S.shop.name} · ${when}*`,`Sales: ${kes(R.sales_total)} (${R.sales_count||0} sales)${p!==null?` ${p>=0?'↑':'↓'}${Math.abs(p)}% vs ${lbl}`:''}`,
   `Cash ${kes(R.cash_sales)} | M-Pesa ${kes(R.mpesa_sales)} | Debt ${kes(R.new_debt)}`];
  if(+R.debt_cash+ +R.debt_mpesa)L.push(`Debt collected: ${kes(r2(+R.debt_cash+ +R.debt_mpesa))}`);
+ if(+R.voided_count)L.push(`⚠ Voided: ${R.voided_count} sale(s) worth ${kes(R.voided_total)}`);
  if(+R.expenses)L.push(`Expenses: ${kes(R.expenses)}`);
  if(reports()){L.push(`Gross profit: ${kes(r2(R.gross_profit))}`);L.push(`Net profit: ${kes(r2(+R.gross_profit- +R.expenses))}`)}
  const top=(R.top_items||[]).slice(0,3).map(x=>`${x.name} x${fq(x.qty)}`).join(', ');if(top)L.push('Top: '+top);
  const last=f==t&&t==today()&&(S.counts||[]).find(c=>c.day==t);if(last)L.push(`Cash count: ${+last.difference==0?'exact':(+last.difference<0?'short '+kes(-last.difference):'over '+kes(last.difference))}`);
  L.push(`Owed to you: ${kes(owed())} (${debtors()} customers)`);
+ if(f==t&&t==today()){const nw=S.products.filter(p=>p.active!==false&&String(p.created_at||'').slice(0,10)==t);
+  if(nw.length){const nb=nw.filter(p=>!(+p.buy_price>0)).length;L.push(`New products today: ${nw.length}${nb?` (${nb} need a buying price)`:''}`)}}
  const low=S.products.filter(p=>p.stock_qty<=p.low_stock_at).map(p=>p.name+' ('+fq(p.stock_qty)+')');if(low.length)L.push('Running low: '+low.slice(0,8).join(', '));
+ if(S.role=='staff'){const me=who(S.email);if(me)L.push('Sent by '+me)}
  return L.join('\n')}
-function shareSummary(){window.open('https://wa.me/?text='+encodeURIComponent(summaryText()),'_blank')}
+function shareSummary(){window.open('https://wa.me/'+(toBoss()?bossNum():'')+'?text='+encodeURIComponent(summaryText()),'_blank')}
 

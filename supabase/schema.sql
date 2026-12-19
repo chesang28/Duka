@@ -709,7 +709,8 @@ end $$;
 create function public.my_permissions(p_shop uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object('credit', private.staff_can(p_shop,'credit'), 'void', private.staff_can(p_shop,'void'),
-                            'expenses', private.staff_can(p_shop,'expenses'), 'discount', private.staff_can(p_shop,'discount'));
+                            'expenses', private.staff_can(p_shop,'expenses'), 'discount', private.staff_can(p_shop,'discount'),
+                            'stock', private.staff_can(p_shop,'stock'));
 $$;
 
 create function public.my_referrals(p_shop uuid) returns table (signed_up bigint, rewarded bigint)
@@ -1640,3 +1641,11 @@ begin
   end loop;
   return query select v_changed, v_um, round(v_vm, 2), round(v_ve, 2);
 end $$;
+
+-- duka_19: my_permissions also reports 'stock' (it was missing, so staff with the stock permission never saw the Stock tab).
+-- (applied above in public.my_permissions)
+
+-- duka_20: the boss's WhatsApp number. Staff send the closing summary there. Only owners can change it.
+alter table public.shops add column if not exists boss_whatsapp text
+  constraint shops_boss_whatsapp_format check (boss_whatsapp is null or boss_whatsapp ~ '^254[17][0-9]{8}$');
+grant update (boss_whatsapp) on public.shops to authenticated;

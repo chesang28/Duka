@@ -18,9 +18,9 @@ const VIEWS={
   const upsell=own?`<div class="card"><span class="pn">See your profit, stock value and best sellers</span><small>Included in Standard and Premium.</small><p><button class="s" onclick="showPlans()">Upgrade</button></p></div>`:'';
   return`${S.members&&S.members.length>1?shopSwitcher():''}<div class="hero"><small>${new Date().toLocaleDateString('en-KE',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Nairobi'})}</small><h2>Habari, ${esc(S.shop.name)} 👋</h2></div>
   ${onboardingCard()}${simple?'':periodPicker()}${R?moneyHero(R,S.repPrev):''}
-  <div class="qa"><button onclick="go('sell')"><i>🛒</i><span>New sale</span></button><button onclick="go('debts')"><i>📒</i><span>Debts</span></button>${own?`<button onclick="go('stock')"><i>📦</i><span>Stock</span></button>`:''}${!simple&&can('expenses')?'<button onclick="expenseForm()"><i>➕</i><span>+ Expense</span></button>':''}<button onclick="shareSummary()"><i>📤</i><span>Send today's summary</span></button></div>
+  <div class="qa"><button onclick="go('sell')"><i>🛒</i><span>New sale</span></button><button onclick="go('debts')"><i>📒</i><span>Debts</span></button>${own?`<button onclick="go('stock')"><i>📦</i><span>Stock</span></button>`:''}${!simple&&can('expenses')?'<button onclick="expenseForm()"><i>➕</i><span>+ Expense</span></button>':''}<button onclick="shareSummary()"><i>📤</i><span>${toBoss()?'Send to boss':"Send today's summary"}</span></button></div>
   ${R?bestSeller(R)+(simple?simpleCards(R):reportCards(R,S.repPrev)):'<p class="lb">Loading…</p>'}${isTodayRange()?savedCard():''}
-  ${simple?'':sec('cash','💰 Cash and expenses',(R&&isTodayRange()?cashCheckCard(R):'')+expenseList())}
+  ${simple&&S.role!='staff'?'':sec('cash','💰 Cash and expenses',(R&&isTodayRange()?cashCheckCard(R):'')+expenseList())}
   ${simple?'':sec('charts','📊 Charts and best sellers',(R?payMixR(R):'')+(reports()?(R?trendChart(R)+topItems(R)+staffSales(R):''):upsell),true)}
   ${isTodayRange()?sec('recent','🧾 Recent sales',recent()):''}
   ${sec('low','📦 Running low',lowList+(low.length&&own&&!simple?'<p><button class="s" onclick="orderList()">📦 Order list</button></p>':''),true,low.length?`<b class="cnt">${low.length}</b>`:'')}

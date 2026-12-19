@@ -80,6 +80,7 @@ const expectedCash=(R,fl)=>r2(+fl+ +R.cash_sales+ +R.debt_cash- +R.expenses_cash
 function cashCheckCard(R){const fl=+(lsGet(floatKey())||0),last=(S.counts||[]).find(c=>c.day==today());
  return`<div class="card" style="margin-top:8px"><span class="pn">💰 Cash in the drawer</span><small>Expected now: <b>${kes(expectedCash(R,fl))}</b>${fl?` (includes ${kes(fl)} starting cash)`:''}</small>
  ${last?`<small>Counted at ${hm(last.created_at)}: ${kes(last.counted)} · <span class="${+last.difference<0?'low':''}">${+last.difference==0?'exact ✔':(+last.difference<0?'short ':'over ')+kes(Math.abs(last.difference))}</span></small>`:''}
+ ${!last&&S.role=='staff'&&new Date().getHours()>=17?`<small class="low">Closing? Count the cash${toBoss()?' and send the summary to the boss':''}.</small>`:''}
  <p><button class="s" onclick="cashCount()">Count the cash</button></p></div>`}
 async function cashCount(){try{await loadReport()}catch(e){}const R=S.rep,fl=lsGet(floatKey())||'';closeEdit();
  document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>Count the cash</h3>
@@ -93,7 +94,10 @@ function ccCalc(){const e=expectedCash(S.rep,+$('#ccf').value||0),c=$('#ccc').va
 async function saveCount(btn){const c=$('#ccc').value,fl=+$('#ccf').value||0;if(c===''||+c<0)return alert('Enter the cash you counted');
  btn.disabled=true;lsSet(floatKey(),String(fl));
  const {error}=await sb.from('cash_counts').insert({shop_id:S.shop.id,day:today(),opening_float:fl,expected:expectedCash(S.rep,fl),counted:+c,note:$('#ccn').value.trim()||null});
- if(error){btn.disabled=false;return alert(error.message)}closeEdit();await loadReport().catch(()=>{});saveCache();render();toast('✓ Cash count saved')}
+ if(error){btn.disabled=false;return alert(error.message)}closeEdit();await loadReport().catch(()=>{});saveCache();render();toast('✓ Cash count saved');
+ if(toBoss())document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>📤 Send the closing summary to the boss?</h3>
+ <p class="lb">WhatsApp opens with today's sales, the cash count and what is running low. Just tap send.</p>
+ <div class="m"><button onclick="closeEdit()">Later</button><button class="p" onclick="closeEdit();shareSummary()">Send on WhatsApp</button></div></div></div>`)}
 function cashCountHistory(){const L=(S.counts||[]).slice(0,10);if(!L.length)return'';const nm=u=>u==S.uid?'you':who(((S.team||[]).find(x=>x.user_id==u)||{}).email)||'staff';
  return`<h3>Cash counts</h3>${L.map(c=>`<div class="row"><div>${dLabel(c.day)} ${hm(c.created_at)}<small>expected ${kes(c.expected)} · counted ${kes(c.counted)} · by ${esc(nm(c.counted_by))}${c.note?' · '+esc(c.note):''}</small></div><b class="${+c.difference<0?'low':''}">${+c.difference==0?'✔':(+c.difference>0?'+':'')+kes(c.difference)}</b></div>`).join('')}`}
 // Order list for the supplier from "Running low"
