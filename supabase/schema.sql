@@ -1700,3 +1700,16 @@ revoke all on function public.admin_backup() from public, anon;
 grant execute on function public.admin_backup() to authenticated;
 
 select cron.schedule('duka-nightly-backup', '17 21 * * *', 'select private.take_backup()');
+
+-- ===== duka_22: shop type 'cosmetics' (beauty, cosmetics, perfume and hair products) =====
+-- create_shop and admin_set_shop_type accept: general, hardware, boutique, pharmacy, agrovet, decor, cosmetics, other.
+do $$
+declare f text; def text; n text;
+begin
+  foreach f in array array['public.create_shop(text,text,text,text,uuid)','public.admin_set_shop_type(uuid,text)'] loop
+    def := pg_get_functiondef(f::regprocedure);
+    n := replace(def, '''agrovet'',''decor'',''other'')', '''agrovet'',''decor'',''cosmetics'',''other'')');
+    if n = def then raise exception '% did not change; update by hand', f; end if;
+    execute n;
+  end loop;
+end $$;

@@ -43,6 +43,11 @@ const PEMO_TYPE = {
     [/sculpture|figurine|statue|ornament/, '🗿'], [/candle/, '🕯️'], [/tray|coaster|placemat|napkin|table ?(cloth|runner)|bowl|plate/, '🍽️'],
     [/shower/, '🚿'], [/cabinet|shelf|drawer/, '🗄️'], [/wrapping|gift/, '🎁'], [/spray/, '🧴']]
 };
+PEMO_TYPE.cosmetics = [[/lip(stick| ?gloss| ?balm| ?liner)?\b|\blips?\b/, '💄'], [/nail|manicure|pedicure|cutex/, '💅'],
+  [/lash|mascara|eye ?liner|eyebrow|brow\b|eye ?shadow|kohl|wanja/, '👁️'], [/foundation|powder|concealer|make ?-?up|blush|primer|highlighter|contour|bb cream/, '💄'],
+  [/brush|sponge|blender|loofah/, '🧽'], [/\bwigs?\b|\bhair|braid|weave|relaxer|shampoo|conditioner|comb|attachment|crochet/, '💇'],
+  [/razor|shav|beard|aftershave/, '💈'], [/perfume|fragrance|cologne|body spray|body mist|roll.?on|deodorant/, '🌸'], [/soap|sabuni/, '🧼'],
+  [/lotion|cream|jelly|vaseline|serum|toner|sunscreen|face ?wash|cleanser|\boil\b|gel|scrub|mask|moistur/, '🧴'], [/mirror/, '✨'], [/towel/, '🛀'], [/clip|band|bow\b/, '🎀']];
 PEMO_TYPE.other = [];
 // Shared by every shop type. More specific words come before general ones ("shoe polish" before "shoe").
 const PEMO = [[/engine oil|brake|\bgear oil|motor oil/, '⛽'], [/shoe polish|kiwi\b/, '👞'], [/chair|\bstools?\b|sofa|furniture|\btables?\b(?! ?(cloth|runner|salt|spoon))/, '💺'], [/rat poison|\brats?\b|rodent/, '🐀'], [/insecticide|doom|mosquito coil|\bcoil\b|pesticide|dudu|baygon|raid\b/, '🐜'],
@@ -92,7 +97,7 @@ const PEMO = [[/engine oil|brake|\bgear oil|motor oil/, '⛽'], [/shoe polish|ki
   [/doll|toy|teddy/, '🧸'], [/game|playstation|console/, '🎮'], [/movie|film|dvd/, '🎬'], [/music|song|cd\b/, '🎵'], [/gift/, '🎁'], [/towel/, '🛀']];
 // Emoji 11 (2018) characters used above; old phones that cannot draw them get the shop-type picture.
 const NEW11 = ['🧱', '🧴', '🧪', '🧸', '🧺', '🧻', '🦷', '🧂', '🧼', '🥬', '🥿', '🧹', '🧽', '🧷'];
-const TYPE_EMO = { general: '🛒', hardware: '🔧', boutique: '🛍️', pharmacy: '💊', agrovet: '🌱', decor: '🏵️', other: '🏷️' };
+const TYPE_EMO = { general: '🛒', hardware: '🔧', boutique: '🛍️', pharmacy: '💊', agrovet: '🌱', decor: '🏵️', cosmetics: '💄', other: '🏷️' };
 // Fancy-font letters some phone keyboards type (𝑃𝑖𝑙𝑙𝑜𝑤, 𝐁𝐨𝐥𝐝, ℎ) look like normal letters but are not, so search and
 // pictures miss them and some phones draw them as boxes. plainText turns them into normal letters; fold also drops
 // accents (décor → decor) and case, for searching only.

@@ -9,6 +9,7 @@ const SAMPLE = {
   boutique: { 'Adult Underwear': '👙', 'Loafers': '👞', 'Black Suits': '🤵', 'Suitcase': '💼', 'Floral Dress': '👗', 'Hoodie': '🧥', 'Socks-Uncle': '🧦', 'High heels': '👠', 'Necktie': '👔', 'Belt': '👖' },
   pharmacy: { 'Paracetamol': '💊', 'Cough syrup': '🧴', 'Syringe': '💉', 'Thermometer': '🌡️', 'Cotton wool': '🤕', 'Pregnancy test': '🧪', 'Baby formula': '🍼', 'Condoms': '🛡️' },
   agrovet: { 'DAP fertiliser': '🌿', 'Maize seed': '🌱', 'Layers mash': '🐔', 'Day old chicks': '🐣', 'Dairy meal': '🐄', 'Dewormer': '💉', 'Milk can': '🥛', 'Dog food': '🐕', 'Rat poison': '🐀' },
+  cosmetics: { 'Lipstick': '💄', 'Nail polish': '💅', 'Mascara': '👁️', 'Body lotion': '🧴', 'Perfume': '🌸', 'Shampoo': '💇', 'Box braids': '💇', 'Aftershave': '💈' },
   decor: { 'Pillow covers': '🛋️', '𝑅𝑜𝑠𝑒 vase': '💐', 'Curtains': '🏠', 'Duvet': '🛏️', 'Box wig': '💇', 'Fairy lights': '💡', 'Gift box': '🎁', 'Bath mat': '🛀' },
 };
 (async () => {
@@ -23,8 +24,10 @@ const SAMPLE = {
     const bad = Object.keys(want).filter((n, i) => got[i] !== want[n]).map((n) => `${n}→${got[Object.keys(want).indexOf(n)]}`);
     check(`${type}: products get matching pictures`, bad.length === 0, bad.join(', '));
   }
+  const cos = await page.evaluate(() => { S.shop.type = 'cosmetics'; return { listed: TYPES.some(([k]) => k == 'cosmetics'), exp: !!cfg().exp, units: cfg().units.includes('tube'), starters: (CATALOG.cosmetics || []).length }; });
+  check('cosmetics shop type: listed, expiry dates, tubes and starter products', cos.listed && cos.exp && cos.units && cos.starters >= 30, JSON.stringify(cos));
   const fb = await page.evaluate(() => Object.keys(TYPE_EMO).map((t) => { S.shop.type = t; return pEmo({ name: 'Zxqw item' }); }));
-  check('unknown names get the shop-type picture, never 📦', !fb.includes('📦') && fb.length === 7, fb.join(' '));
+  check('unknown names get the shop-type picture, never 📦', !fb.includes('📦') && fb.length === 8, fb.join(' '));
   check('category is used when the name says nothing', await page.evaluate(() => { S.shop.type = 'general'; return pEmo({ name: 'Zxqw', category: 'Drinks' }); }) === '🥤');
   check('old phones: 2018 emoji swap to the shop picture', await page.evaluate(() => { EMO11 = false; S.shop.type = 'hardware'; const r = pEmo({ name: 'Cement' }); EMO11 = null; return r; }) === '🔧');
   await page.evaluate(() => { S.shop.type = 'general'; go('sell'); }); await page.waitForTimeout(200);
