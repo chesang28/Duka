@@ -31,7 +31,7 @@ const VIEWS={
 // Tap anywhere on a product to add it.
 // Sell: products as picture tiles; a tile shows how many are already in the cart.
 function plist(){const q=S.q;return S.products.filter(p=>matches(p.name+' '+(p.variant||'')+' '+(p.category||'')+' '+(p.sku||''),q)).map(p=>{const n=S.cart[p.id],low=p.stock_qty<=p.low_stock_at;
- return`<div class="row tap pt${n?' in':''}" onclick="tapAdd('${p.id}')">${n?`<b class="qn">${fq(n)}</b><button class="qm" aria-label="Remove one" onclick="event.stopPropagation();tapDec('${p.id}')">−</button>`:''}<i class="pe">${pEmo(p)}</i><span class="ptn">${esc(p.name)}${p.variant?`<span class="pvr">${cdot(p.variant)}${esc(p.variant)}</span>`:cdot(p.name)}</span><b class="ptp">${kes(p.sell_price)}<small>/${esc(p.unit)}</small></b><small class="${low?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</small></div>`}).join('')||'<p>No products. Add some in Stock.</p>'}
+ return`<div class="row tap pt${n?' in':''}" onclick="tapAdd('${p.id}')">${n?`<b class="qn">${fq(n)}</b><button class="qm" aria-label="Remove one" onclick="event.stopPropagation();tapDec('${p.id}')">−</button>`:''}${pIcon(p)}<span class="ptn">${esc(p.name)}${p.variant?`<span class="pvr">${cdot(p.variant)}${esc(p.variant)}</span>`:cdot(p.name)}</span><b class="ptp">${kes(p.sell_price)}<small>/${esc(p.unit)}</small></b><small class="${low?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</small></div>`}).join('')||'<p>No products. Add some in Stock.</p>'}
 // After any cart change: redraw the cart and the tiles' counts.
 function cartChanged(){$('#cart').innerHTML=cartView();const pl=$('#pl');if(pl)pl.innerHTML=plist()}
 // Loose goods sold by weight, volume or length get quick amounts and "sell by money".

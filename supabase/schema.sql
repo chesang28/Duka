@@ -1794,3 +1794,28 @@ begin
   end if;
   return new;
 end $$;
+
+-- ===== duka_25: product photos =====
+-- Files live in the public bucket "product-photos" at <shop_id>/<random>.jpg (small JPEGs made on the phone).
+-- Anyone with the link can view a photo; only the shop owner, or staff allowed to add and edit stock, can add,
+-- replace, read through the API or delete that shop's photos.
+alter table public.products add column if not exists photo text
+  constraint products_photo_path check (photo is null or photo ~ '^[0-9a-f-]{36}/[A-Za-z0-9_-]{8,64}\.(jpg|webp)$');
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('product-photos', 'product-photos', true, 400000, array['image/jpeg', 'image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 400000, allowed_mime_types = array['image/jpeg', 'image/webp'];
+create or replace function private.photo_shop(p_name text) returns uuid
+language sql immutable set search_path = '' as $$
+  select case when split_part(p_name, '/', 1) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+              then split_part(p_name, '/', 1)::uuid end;
+$$;
+grant execute on function private.photo_shop(text) to authenticated;
+create policy "product photos add" on storage.objects for insert to authenticated
+  with check (bucket_id = 'product-photos' and private.photo_shop(name) is not null and private.staff_can(private.photo_shop(name), 'stock'));
+create policy "product photos change" on storage.objects for update to authenticated
+  using (bucket_id = 'product-photos' and private.photo_shop(name) is not null and private.staff_can(private.photo_shop(name), 'stock'))
+  with check (bucket_id = 'product-photos' and private.photo_shop(name) is not null and private.staff_can(private.photo_shop(name), 'stock'));
+create policy "product photos remove" on storage.objects for delete to authenticated
+  using (bucket_id = 'product-photos' and private.photo_shop(name) is not null and private.staff_can(private.photo_shop(name), 'stock'));
+create policy "product photos read" on storage.objects for select to authenticated
+  using (bucket_id = 'product-photos' and private.photo_shop(name) is not null and private.staff_can(private.photo_shop(name), 'stock'));

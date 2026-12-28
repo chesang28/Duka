@@ -135,7 +135,7 @@ const cdot = (t) => { const w = fold(t).match(/[a-z]+/g) || [], c = w.map((x) =>
 const splitVars = (t) => { const seen = new Set(); return String(t || '').split(/[,/;]+/).map((x) => x.trim().slice(0, 60)).filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())); };
 // "Suit (Black, Grey)" → {name:"Suit", vars:["Black","Grey"]}
 const nameVars = (t) => { const m = String(t || '').match(/^(.*?)\s*\(([^)]*)\)\s*$/); return m && m[1].trim() ? { name: m[1].trim(), vars: splitVars(m[2]) } : { name: String(t || '').trim(), vars: [] }; };
-const pIcon = (p) => `<i class="pe">${pEmo(p)}</i>`;
+const pIcon = (p) => (p && p.photo && typeof photoUrl == 'function' ? `<i class="pe"><img class="pph" src="${esc(photoUrl(p))}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${pEmo(p)}'))"></i>` : `<i class="pe">${pEmo(p)}</i>`);
 
 // ---------- Daily goal (kept on this phone, per shop) ----------
 const goalKey = () => 'duka:goal:' + (S.shop && S.shop.id);

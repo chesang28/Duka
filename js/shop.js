@@ -173,6 +173,7 @@ function editProduct(id){
  const units=[...new Set([...unitsFor(),p.unit])].map(u=>`<option ${u==p.unit?'selected':''}>${esc(u)}</option>`).join('');
  document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet">
  <h3>Edit product</h3>
+ ${photoRow(p)}
  ${f('Name',`<input id="en" maxlength="120" value="${esc(p.name)}">`)}
  ${c.cat?f('Category',`<input id="ec" value="${esc(p.category||'')}">`):''}
  ${c.var?f(c.varph||'Size / variant',`<input id="ev" value="${esc(p.variant||'')}">`):''}
