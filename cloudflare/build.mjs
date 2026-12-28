@@ -27,14 +27,16 @@ const rules = v.headers.map(h => [h.source.replace('/(.*)', '/'), h.source.endsW
 writeFileSync('dist/worker.js', `${imports.join('\n')}
 const F=new Map([${entries.join(',')}]);
 const R=${JSON.stringify(rules)};
+const NOT_FOUND='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found · Duka</title><style>body{margin:0;font:17px/1.5 system-ui,sans-serif;background:#1d1815;color:#f0e6d8;display:grid;place-items:center;min-height:100vh;text-align:center;padding:16px}a{color:#e2a65b}</style></head><body><main><h1>Page not found</h1><p>This page does not exist. <a href="/home.html">What is Duka?</a> · <a href="/">Open the app</a></p><p><a href="/boutique.html">Boutiques</a> · <a href="/pharmacy.html">Pharmacies</a> · <a href="/agrovet.html">Agrovets</a> · <a href="/hardware.html">Hardware</a> · <a href="/decor.html">Home décor</a></p></main></body></html>';
 export default{async fetch(req){
   const url=new URL(req.url);
-  if(url.hostname.startsWith('www.')){url.hostname=url.hostname.slice(4);return Response.redirect(url.toString(),301)}
+  // Always the secure address without www: http://, www. → https://dukaapp.co.ke (one 301, kept by browsers and Google).
+  if(url.protocol==='http:'||url.hostname.startsWith('www.')){url.protocol='https:';if(url.hostname.startsWith('www.'))url.hostname=url.hostname.slice(4);return Response.redirect(url.toString(),301)}
   let p;try{p=decodeURIComponent(url.pathname)}catch{p=url.pathname}
   if(p.endsWith('/'))p+='index.html';
   if(!F.has(p)&&F.has(p+'.html'))p+='.html';
   const e=F.get(p);
-  if(!e)return new Response('Not found',{status:404,headers:{'content-type':'text/plain'}});
+  if(!e)return new Response(NOT_FOUND,{status:404,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','x-robots-tag':'noindex'}});
   const h=new Headers({'content-type':e[0]});
   for(const[s,pre,hs]of R)if(pre?p.startsWith(s):p===s)for(const[k,val]of hs)h.set(k,val);
   if(!h.has('cache-control'))h.set('cache-control','public, max-age=0, must-revalidate');
