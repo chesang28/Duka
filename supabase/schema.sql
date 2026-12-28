@@ -1819,3 +1819,21 @@ create policy "product photos remove" on storage.objects for delete to authentic
   using (bucket_id = 'product-photos' and private.photo_shop(name) is not null and private.staff_can(private.photo_shop(name), 'stock'));
 create policy "product photos read" on storage.objects for select to authenticated
   using (bucket_id = 'product-photos' and private.photo_shop(name) is not null and private.staff_can(private.photo_shop(name), 'stock'));
+
+-- ===== duka_26: photo stays in its own shop's folder; one points check at a time per customer =====
+alter table public.products add constraint products_photo_own_shop check (photo is null or split_part(photo, '/', 1) = shop_id::text);
+create or replace function private.check_sale_points() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare per numeric; bal numeric;
+begin
+  if new.points_used > 0 then
+    select (loyalty->>'per')::numeric into per from public.shops where id = new.shop_id and loyalty is not null and coalesce((loyalty->>'on')::boolean, true);
+    if per is null then raise exception 'Loyalty points are not turned on for this shop'; end if;
+    if new.customer_id is null then raise exception 'Choose the customer who is using points'; end if;
+    perform pg_advisory_xact_lock(hashtextextended('duka-points:' || new.customer_id::text, 0));
+    select floor(coalesce(sum(total), 0) / greatest(per, 1)) - coalesce(sum(points_used), 0) into bal
+      from public.sales where shop_id = new.shop_id and customer_id = new.customer_id and not voided;
+    if new.points_used > coalesce(bal, 0) then raise exception 'This customer has only % points', coalesce(bal, 0); end if;
+  end if;
+  return new;
+end $$;
