@@ -114,7 +114,7 @@ function page(p, lang) {
 <div class="hero"><div>
 <h1>${c.h1}</h1>
 <p>${esc(c.lead)}</p>
-<div class="cta"><a class="btn p" href="index.html">${t.start}</a><a class="btn" href="index.html?demo=1">${t.demo}</a></div>
+<div class="cta"><a class="btn p" href="index.html">${t.start}</a><a class="btn" href="index.html?demo=${p.slug}">${t.demo}</a></div>
 <p class="note">${t.note}</p>
 </div><div class="phone"><img src="img/${p.img}" alt="${esc(t.alt)}" width="390" height="780"></div></div>
 <section id="features"><h2>${esc(t.built(c.name))}</h2>

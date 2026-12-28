@@ -1,8 +1,8 @@
 // Duka · Platform admin (only for accounts in private.admins).
 // Plain browser script: loaded in order by index.html and shares the page's global scope.
 // ---------- Platform admin (only for accounts in private.admins) ----------
-async function loadAdmin(){const [l,rv,ag,st]=await Promise.all([sb.rpc('admin_list_shops'),sb.rpc('admin_revenue'),sb.rpc('admin_list_agents'),sb.rpc('app_settings')]);
- if(l.error)return alert(l.error.message);S.adm=l.data||[];S.rev=rv.data||[];S.agents=ag.data||[];S.settings=st.data||S.settings||{};S.adt=S.adt||'shops';
+async function loadAdmin(){const [l,rv,ag,st,ac]=await Promise.all([sb.rpc('admin_list_shops'),sb.rpc('admin_revenue'),sb.rpc('admin_list_agents'),sb.rpc('app_settings'),sb.rpc('admin_shop_activity')]);
+ if(l.error)return alert(l.error.message);S.adm=l.data||[];S.act={};(ac.data||[]).forEach(a=>{S.act[a.shop_id]=a});S.rev=rv.data||[];S.agents=ag.data||[];S.settings=st.data||S.settings||{};S.adt=S.adt||'shops';
  if(S.adt=='payments')await loadPayments();if(S.adt=='growth')await loadGrowth();if(S.adt=='errors')await loadErrors();adminRender()}
 function adminRender(){const locked=!S.shop||(S.shop.paid_until&&S.shop.paid_until<today());
  if(locked){S.inApp=false;app.innerHTML=`<main>${VIEWS.admin()}<p>${S.shop?'<button onclick="boot()">Back</button> ':''}<button onclick="logout()">Log out</button></p></main>`}
@@ -30,7 +30,7 @@ VIEWS.admin=()=>{const td=today(),main=S.adm.filter(s=>!s.parent_id),live=main.f
 // --- Shops with follow-up filters
 const AF=[['all','All'],['expiring','Ending in 7 days'],['expired','Expired'],['trial','On trial'],['inactive','Not selling 7+ days'],['del','Delete requests']];
 function adminShops(){const f=S.af||'all',cnt=k=>k=='all'?S.adm.length:S.adm.filter(s=>shopStatus(s)[k]).length;
- return`<div class="afil per">${AF.map(([k,l])=>`<button class="${f==k?'on':''}" onclick="S.af='${k}';adminRender()">${l} <em>${cnt(k)}</em></button>`).join('')}</div>
+ return`${demoPicker()}<div class="afil per">${AF.map(([k,l])=>`<button class="${f==k?'on':''}" onclick="S.af='${k}';adminRender()">${l} <em>${cnt(k)}</em></button>`).join('')}</div>
  <div class="asrch"><span>🔍</span><input placeholder="Search shop, owner, phone or agent" value="${esc(S.aq||'')}" oninput="S.aq=this.value;$('#al').innerHTML=adminList()"></div><div id="al">${adminList()}</div>`}
 function adminList(){const q=(S.aq||'').toLowerCase(),f=S.af||'all',typ=t=>(TYPES.find(x=>x[0]==t)||[0,t])[1];
  const L=S.adm.filter(s=>(f=='all'||shopStatus(s)[f])&&[s.name,s.owner_email,who(s.owner_email),s.phone,s.agent_code,s.referred_by].join(' ').toLowerCase().includes(q));
@@ -42,9 +42,18 @@ function adminList(){const q=(S.aq||'').toLowerCase(),f=S.af||'all',typ=t=>(TYPE
    <div class="abg"><span class="apl">${esc(planName(s.plan))}</span><span class="ast2 ${cls}">${badge}</span></div></div>
   <div class="amet"><span>🏷 ${esc(typ(s.type))}</span><span>👥 ${s.members}</span><span>📦 ${s.products}</span><span>💰 ${kes(s.sales_30d)} <small>30 days</small></span><span>🕒 ${st.last?esc(st.last):'no sales yet'}</span></div>
   ${par||s.agent_code||s.referred_by?`<small class="ameta">${par?'Branch of '+esc(par.name):''}${s.agent_code?' · Agent '+esc(s.agent_code):''}${s.referred_by?' · Referred by '+esc(s.referred_by):''}</small>`:''}
+  ${actLine(s)}
   ${st.inactive&&!st.expired?'<small class="ameta ex">⚠ Not selling lately</small>':''}
   ${s.deletion_requested_at?`<small class="ameta low">🗑 Owner asked to delete this shop on ${esc(String(s.deletion_requested_at).slice(0,10))}</small>`:''}
   <div class="aact">${s.parent_id?'':`<button class="p" onclick="adminPay('${s.id}')">+ Payment</button><button class="s" onclick="adminGift('${s.id}')">🎁 Days</button>`}${s.phone?`<a href="${esc(ownerWa(s))}" target="_blank" rel="noopener"><button class="s">💬 WhatsApp</button></a>`:''}<button class="s" onclick="adminType('${s.id}')">Type</button>${s.deletion_requested_at?`<button class="s" onclick="adminDelete('${s.id}')">Delete</button>`:''}</div></div>`}).join('')||'<p class="lb">No shops match.</p>'}
+// Demo shops to show a new client: one per shop type, full of products like theirs. Nothing is saved.
+function demoPicker(){const ic={general:'🛒',boutique:'👗',pharmacy:'💊',agrovet:'🌱',hardware:'🔧',decor:'💐',cosmetics:'💄'};
+ return`<div class="card adem"><span class="pn">▶ Show a client the demo</span><small>Opens a ready shop with products, sales and debts. Nothing is saved; "Create my free shop" or reload to come back.</small>
+ <div class="adbtn">${DEMO_TYPES.map(t=>`<a class="btn s" href="index.html?demo=${t}">${ic[t]||'🏷️'} ${esc(t=='general'?'General duka':(TYPES.find(x=>x[0]==t)||[0,t])[1])}</a>`).join('')}</div></div>`}
+// This week's use: sales, on how many days, how many by staff, and money owed to the shop.
+function actLine(s){const a=(S.act||{})[s.id];if(!a)return'';const sl=a.staff_last_sale?dLabel(String(a.staff_last_sale).slice(0,10)):'';
+ const lvl=+a.days_active_7d>=4?'good':+a.days_active_7d>=1?'some':'none';
+ return`<div class="aact7 ${lvl}"><b>This week:</b> ${+a.sales_7d} sale(s) · ${kes(a.amount_7d)} · sold on ${+a.days_active_7d} of 7 days${+a.staff_sales_7d?` · ${+a.staff_sales_7d} by staff`:''}${sl?` · staff last sold ${esc(sl)}`:''}${+a.customers?` · ${+a.customers} customer(s), ${kes(a.owed)} owed`:''}</div>`}
 // WhatsApp the shop owner with a message that fits their situation
 function ownerWa(s){const st=shopStatus(s),price=kes(PLANS[PLANS[s.plan]?s.plan:'standard'].m),pay=`Pay ${price} by M-Pesa to ${PAY_TO} and send us the code. Asante!`;
  const m=st.expired?`Habari! Your Duka subscription for ${s.name} ended on ${s.paid_until}. Your records are safe. ${pay}`

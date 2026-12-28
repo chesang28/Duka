@@ -17,6 +17,7 @@ function morePages() {
   const P = [];
   if (own) P.push({ k: 'shop', i: '🏪', t: 'Shop details', s: payLine() || 'Name, phone and receipts', b: shopDetails });
   if (own) P.push({ k: 'team', i: '👥', t: simple ? 'Staff' : 'Staff and cash counts', s: n ? `${n} staff` : 'Add your helpers', b: () => staffView() + (simple ? '' : cashCountHistory()) });
+  if (own) P.push({ k: 'loyalty', i: '⭐', t: 'Loyalty points', s: loyaltyLine(), f: 'loyaltyForm()' });
   if (own) P.push({ k: 'data', i: '📤', t: 'Download your data', s: 'Sales, stock, customers', b: exportButtons });
   if (referralCard()) P.push({ k: 'invite', i: '🎁', t: 'Invite and earn', s: `${r.signed_up || 0} joined · ${r.rewarded || 0} free month(s)`, b: () => stripH3(referralCard()) });
   if (main) P.push({ k: 'paid', i: '💳', t: 'Duka payments', s: 'What you have paid', f: 'payHistory()' });

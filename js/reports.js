@@ -101,12 +101,18 @@ async function saveCount(btn){const c=$('#ccc').value,fl=+$('#ccf').value||0;if(
 function cashCountHistory(){const L=(S.counts||[]).slice(0,10);if(!L.length)return'';const nm=u=>u==S.uid?'you':who(((S.team||[]).find(x=>x.user_id==u)||{}).email)||'staff';
  return`<h3>Cash counts</h3>${L.map(c=>`<div class="row"><div>${dLabel(c.day)} ${hm(c.created_at)}<small>expected ${kes(c.expected)} · counted ${kes(c.counted)} · by ${esc(nm(c.counted_by))}${c.note?' · '+esc(c.note):''}</small></div><b class="${+c.difference<0?'low':''}">${+c.difference==0?'✔':(+c.difference>0?'+':'')+kes(c.difference)}</b></div>`).join('')}`}
 // Order list for the supplier from "Running low"
+// Home screen: what is running low, with one tap to the order list for the supplier.
+function lowCard(){const low=S.products.filter(p=>p.stock_qty<=p.low_stock_at).sort((a,b)=>a.stock_qty-b.stock_qty);if(!low.length)return'';
+ const names=low.slice(0,4).map(p=>esc(p.name)+(p.variant?' '+esc(p.variant):'')).join(', ')+(low.length>4?` +${low.length-4} more`:'');
+ const canOrder=S.role=='owner'||can('stock');
+ return`<div class="card lowc"><span class="pn">📦 ${low.length} item(s) running low</span><small>${names}</small>${canOrder?`<p><button class="s" onclick="orderList()">Make an order list</button></p>`:''}</div>`}
 function orderList(){const low=S.products.filter(p=>p.stock_qty<=p.low_stock_at).sort((a,b)=>a.name.localeCompare(b.name));
  const qty=p=>Math.max(Math.ceil(+p.low_stock_at*2- +p.stock_qty),Math.ceil(+p.low_stock_at)||1);
  const txt=`Hello, please bring for ${S.shop.name}:\n`+low.map(p=>`- ${p.name}${p.variant?' '+p.variant:''}: ${qty(p)} ${p.unit}`).join('\n')+`\nThank you.`;closeEdit();
  document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>Order list</h3>
  <p class="lb">Suggested amounts bring each item back to about twice its reorder level. Change anything before sending.</p>
  <textarea id="olt" rows="10" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--card);color:var(--tx)">${esc(txt)}</textarea>
+ ${(S.suppliers||[]).some(x=>x.phone&&x.active!==false)?`<select onchange="if(this.value)$('#oln').value=this.value"><option value="">Pick a supplier…</option>${activeSuppliers().filter(x=>x.phone).map(x=>`<option value="${esc(x.phone)}">${esc(x.name)} · ${esc(x.phone)}</option>`).join('')}</select>`:''}
  <label class="lb">Supplier's WhatsApp number (optional)</label><input id="oln" type="tel" placeholder="0712345678" value="${esc(lsGet('duka:supplier:'+S.shop.id)||'')}">
  <div class="m"><button onclick="closeEdit()">Close</button><button class="p" onclick="lsSet('duka:supplier:'+S.shop.id,$('#oln').value.trim());window.open('https://wa.me/'+waNum($('#oln').value)+'?text='+encodeURIComponent($('#olt').value),'_blank')">Send on WhatsApp</button></div></div></div>`)}
 

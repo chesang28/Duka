@@ -133,7 +133,7 @@ function lockedView(){S.inApp=false;
 async function logout(){await sb.auth.signOut();S.uid=null;location.reload()}
 
 // ---------- Start-up: works online, and offline from the last saved copy ----------
-const CACHE_KEYS=['members','shop','role','admin','settings','products','customers','days','sales','invites','refs','rep','repPrev','exps','counts','team','perms','email','suppliers'];
+const CACHE_KEYS=['members','shop','role','admin','settings','products','customers','days','sales','invites','refs','rep','repPrev','exps','counts','team','perms','email','suppliers','pts'];
 function saveCache(){if(!S.uid||S.demo)return;const c={};CACHE_KEYS.forEach(k=>c[k]=S[k]);lsSet('duka:cache:'+S.uid,c)}
 async function boot(){
  if(S.demo)return render();
@@ -149,7 +149,7 @@ async function boot(){
   if(!navigator.onLine)throw new Error('offline');
   await sb.rpc('claim_invites');
   const [ad,st,mb]=await Promise.all([sb.rpc('am_i_admin'),sb.rpc('app_settings'),
-   sb.from('shop_members').select('role,shops(id,name,phone,paid_until,type,plan,parent_id,referral_code,kra_pin,pay_type,pay_number,pay_account,receipt_footer,deletion_requested_at,ui_mode,boss_whatsapp)').eq('user_id',S.uid)]);
+   sb.from('shop_members').select('role,shops(id,name,phone,paid_until,type,plan,parent_id,referral_code,kra_pin,pay_type,pay_number,pay_account,receipt_footer,deletion_requested_at,ui_mode,boss_whatsapp,loyalty)').eq('user_id',S.uid)]);
   if(mb.error)throw mb.error;
   S.admin=ad.data===true;S.settings=st.data||{};
   S.members=(mb.data||[]).filter(m=>m.shops).sort((a,b)=>(a.shops.parent_id?1:0)-(b.shops.parent_id?1:0)||a.shops.name.localeCompare(b.shops.name));
@@ -181,6 +181,7 @@ async function load(){const sid=S.shop.id;if(isSimple())S.per='today';
  if(S.role=='owner'&&!S.shop.is_branch){const {data:r}=await sb.rpc('my_referrals',{p_shop:sid});S.refs=r&&r[0]||{signed_up:0,rewarded:0}}
  if(S.role=='owner'){const {data:sp}=await sb.from('supplier_balances').select('*').eq('shop_id',sid).order('name');S.suppliers=sp||[]}else S.suppliers=[];
  try{await loadLays()}catch(e){S.lays=S.lays||[]}
+ try{await loadPoints()}catch(e){S.pts=S.pts||{}}
  if(S.role=='owner'&&!S.demo&&S.rcDate===undefined){try{const {data}=await sb.rpc('my_recovery_code_date');S.rcDate=data||null}catch(e){}}
  try{await loadReport()}catch(e){if(!isNet(e))console.warn(e)}
  // Show sales still waiting to sync so the shop sees what it sold offline.

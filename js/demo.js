@@ -4,6 +4,47 @@ const DEMO_SHOP_ID = 'demo-shop';
 const nbDate = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2));
 
+// One demo shop per shop type, so a shop owner can see Duka with products like theirs.
+// [name, size/colour, unit, buy price, sell price, stock, category, expiry in days (pharmacy, agrovet, cosmetics)]
+const DEMO_SETS = {
+  boutique: { name: 'Classic Fashion Boutique', footer: 'Karibu tena! Exchange within 3 days.', p: [
+    ['Men\'s suit', 'Black, Size 40', 'pc', 4500, 7500, 6, 'Suits'], ['Men\'s suit', 'Navy, Size 42', 'pc', 4500, 7500, 4, 'Suits'], ['Official shirt', 'White, M', 'pc', 650, 1200, 18, 'Shirts'],
+    ['Official shirt', 'Blue, L', 'pc', 650, 1200, 14, 'Shirts'], ['T-shirt', 'Black, L', 'pc', 300, 600, 30, 'Shirts'], ['Jeans', 'Blue, 32', 'pc', 900, 1800, 20, 'Trousers'],
+    ['Khaki trousers', 'Beige, 34', 'pc', 800, 1500, 12, 'Trousers'], ['Floral dress', 'Red, M', 'pc', 1100, 2200, 10, 'Dresses'], ['Maxi dress', 'Green, L', 'pc', 1300, 2500, 8, 'Dresses'],
+    ['Leather shoes', 'Brown, 42', 'pair', 1800, 3500, 9, 'Shoes'], ['Sneakers', 'White, 41', 'pair', 1500, 2800, 11, 'Shoes'], ['Heels', 'Black, 38', 'pair', 1200, 2400, 7, 'Shoes'],
+    ['Belt', 'Leather, Black', 'pc', 250, 600, 25, 'Accessories'], ['Socks', '3 pairs', 'set', 120, 300, 40, 'Accessories'], ['Necktie', 'Maroon', 'pc', 200, 500, 15, 'Accessories'], ['Handbag', 'Brown', 'pc', 900, 1800, 6, 'Accessories']] },
+  pharmacy: { name: 'Afya Bora Chemist', footer: 'Get well soon!', p: [
+    ['Paracetamol', '500mg', 'strip', 15, 30, 120, 'Pain relief', 400], ['Ibuprofen', '400mg', 'strip', 25, 50, 80, 'Pain relief', 300], ['Amoxicillin', '500mg', 'strip', 60, 120, 40, 'Antibiotics', 20],
+    ['Cetirizine', '10mg', 'strip', 20, 50, 60, 'Allergy', 500], ['ORS sachets', '', 'pkt', 15, 30, 70, 'Stomach', 25], ['Antacid tablets', '', 'strip', 30, 60, 45, 'Stomach', 200],
+    ['Cough syrup', '100ml', 'bottle', 180, 300, 25, 'Cough & cold', 14], ['Vitamin C', '500mg', 'strip', 40, 80, 50, 'Vitamins', 365], ['Multivitamin', '', 'box', 350, 600, 15, 'Vitamins', 9],
+    ['Malaria tablets', '', 'box', 120, 250, 30, 'Malaria', 180], ['Plasters', '', 'box', 80, 150, 20, 'First aid', 700], ['Cotton wool', '100g', 'pc', 60, 120, 18, 'First aid', 900],
+    ['Hand sanitizer', '250ml', 'bottle', 120, 250, 22, 'Hygiene', 240], ['Condoms', '3 pack', 'pkt', 40, 100, 60, 'Family planning', 600], ['Pregnancy test', '', 'pc', 50, 150, 25, 'Tests', 400], ['Thermometer', 'Digital', 'pc', 250, 500, 8, 'Devices']] },
+  agrovet: { name: 'Mkulima Agrovet', footer: 'Mavuno mema!', p: [
+    ['DAP fertiliser', '50kg', 'bag', 3500, 4200, 30, 'Fertiliser', 700], ['CAN fertiliser', '50kg', 'bag', 3000, 3600, 25, 'Fertiliser', 700], ['NPK fertiliser', '', 'kg', 75, 95, 200, 'Fertiliser'],
+    ['Maize seed', '2kg', 'pkt', 550, 700, 60, 'Seeds', 240], ['Sukuma seeds', '50g', 'pkt', 60, 100, 40, 'Seeds', 300], ['Tomato seeds', '10g', 'pkt', 180, 280, 30, 'Seeds', 300],
+    ['Dairy meal', '70kg', 'bag', 2600, 3100, 20, 'Animal feeds', 60], ['Layers mash', '70kg', 'bag', 3100, 3700, 18, 'Animal feeds', 60], ['Chick mash', '', 'kg', 60, 80, 150, 'Animal feeds', 45],
+    ['Dewormer', '100ml', 'bottle', 250, 400, 24, 'Vet drugs', 365], ['Tick dip (acaricide)', '100ml', 'bottle', 300, 450, 20, 'Vet drugs', 18], ['Antibiotic injection', '50ml', 'bottle', 450, 650, 12, 'Vet drugs', 200],
+    ['Insecticide', '250ml', 'bottle', 380, 550, 25, 'Crop protection', 500], ['Herbicide', '1L', 'bottle', 650, 900, 15, 'Crop protection', 500], ['Knapsack sprayer', '16L', 'pc', 2500, 3500, 4, 'Tools'], ['Mineral lick', '2kg', 'pc', 180, 280, 30, 'Animal feeds']] },
+  hardware: { name: 'Jenga Hardware', footer: 'Asante! Goods once sold are not returnable.', p: [
+    ['Cement', '50kg', 'bag', 720, 800, 120, 'Building'], ['Nails', '3 inch', 'kg', 160, 220, 80, 'Fasteners'], ['Nails', '4 inch', 'kg', 160, 220, 60, 'Fasteners'],
+    ['Roofing nails', '', 'kg', 220, 300, 40, 'Fasteners'], ['Iron sheet', 'Gauge 30', 'sheet', 650, 800, 70, 'Roofing'], ['Binding wire', '', 'kg', 180, 250, 50, 'Building'],
+    ['Timber', '2x4', 'length', 300, 400, 60, 'Timber'], ['PVC pipe', '1/2 inch', 'length', 180, 260, 45, 'Plumbing'], ['Tap', '1/2 inch', 'pc', 250, 400, 20, 'Plumbing'],
+    ['Paint', '4L, White', 'pc', 1600, 2100, 18, 'Paint'], ['Paint brush', '3 inch', 'pc', 80, 150, 35, 'Paint'], ['Electric cable', '2.5mm', 'm', 45, 70, 300, 'Electrical'],
+    ['Padlock', 'Medium', 'pc', 250, 450, 25, 'Hardware'], ['Door hinges', '4 inch', 'pair', 90, 160, 40, 'Hardware'], ['Wheelbarrow', '', 'pc', 4500, 5800, 5, 'Tools'], ['Jembe', '', 'pc', 450, 650, 15, 'Tools']] },
+  decor: { name: 'Bloom Home Décor', footer: 'Thank you for decorating with us!', p: [
+    ['Artificial roses', 'Red', 'pc', 150, 300, 60, 'Flowers'], ['Flower bouquet', 'Mixed colours', 'pc', 600, 1200, 15, 'Flowers'], ['Orchid in vase', 'White', 'pc', 900, 1800, 8, 'Flowers'],
+    ['Flower vase', 'Glass, Large', 'pc', 450, 900, 12, 'Vases'], ['Money plant', 'Medium', 'pc', 700, 1400, 10, 'Plants'], ['Palm tree in pot', 'Large', 'pc', 2200, 4000, 4, 'Plants'],
+    ['Throw pillow', 'Grey', 'pc', 350, 700, 25, 'Bedding & home'], ['Pillow covers', 'Set of 2', 'set', 250, 500, 30, 'Bedding & home'], ['Duvet', '6x6, Floral', 'pc', 2200, 3800, 9, 'Bedding & home'],
+    ['Curtains', 'Beige, pair', 'pair', 1500, 2800, 10, 'Bedding & home'], ['Wall clock', 'Gold', 'pc', 800, 1500, 7, 'Decor'], ['Photo frame', 'A4', 'pc', 200, 450, 20, 'Decor'],
+    ['Fairy lights', '10m', 'pc', 300, 600, 18, 'Party & gifts'], ['Balloons', 'Pack of 50', 'pkt', 250, 500, 15, 'Party & gifts'], ['Gift box', 'Medium', 'pc', 150, 350, 25, 'Party & gifts'], ['Box wig', '', 'pc', 1800, 3500, 5, 'Wigs & hair']] },
+  cosmetics: { name: 'Glow Beauty Shop', footer: 'Stay beautiful!', p: [
+    ['Body lotion', '400ml', 'bottle', 280, 450, 30, 'Skin care', 500], ['Face cream', '50g', 'pc', 350, 600, 18, 'Skin care', 20], ['Petroleum jelly', '250ml', 'pc', 120, 200, 35, 'Skin care', 700],
+    ['Sunscreen', 'SPF 50', 'tube', 650, 1100, 10, 'Skin care', 300], ['Lipstick', 'Nude', 'pc', 250, 500, 24, 'Make-up', 600], ['Lipstick', 'Red', 'pc', 250, 500, 20, 'Make-up', 600],
+    ['Foundation', 'Shade 3', 'bottle', 600, 1100, 12, 'Make-up', 400], ['Mascara', 'Black', 'pc', 300, 600, 15, 'Make-up', 25], ['Eyelashes', '', 'pkt', 120, 300, 40, 'Make-up'],
+    ['Nail polish', 'Pink', 'bottle', 100, 250, 30, 'Nails', 500], ['Hair oil', '200ml', 'bottle', 180, 320, 25, 'Hair', 600], ['Relaxer', '', 'pc', 350, 550, 15, 'Hair', 400],
+    ['Braids', 'Black, 1B', 'pkt', 180, 350, 50, 'Hair'], ['Perfume', '100ml', 'bottle', 900, 1800, 10, 'Fragrance', 900], ['Roll-on deodorant', '', 'pc', 150, 280, 30, 'Fragrance', 600], ['Shower gel', '500ml', 'bottle', 300, 500, 20, 'Bath', 600]] },
+};
+const DEMO_TYPES = ['general', ...Object.keys(DEMO_SETS)];
 function demoData() {
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const pick = (a) => a[Math.floor(rnd() * a.length)];
@@ -12,7 +53,10 @@ function demoData() {
     ['Bread', '400g', 'pc', 55, 65, 30], ['Milk', '500ml', 'pkt', 50, 60, 40], ['Tea leaves', '100g', 'pkt', 45, 55, 35], ['Salt', '1kg', 'pkt', 25, 30, 4],
     ['Bar soap', '', 'pc', 90, 110, 30], ['Washing powder', '500g', 'pkt', 120, 140, 25], ['Matches', '', 'pkt', 3, 5, 100], ['Eggs', '', 'pc', 13, 16, 90],
     ['Soda', '500ml', 'bottle', 50, 60, 48], ['Toothpaste', '', 'pc', 85, 100, 3], ['Candles', '', 'pc', 15, 20, 50], ['Margarine', '250g', 'pc', 95, 115, 20]];
-  const products = P.map(([name, variant, unit, b, s, q]) => ({ id: uid(), shop_id: sid, name, variant: variant || null, unit, buy_price: b, sell_price: s, stock_qty: q + 40, low_stock_at: 8, active: true, category: null, sku: null, expiry: null, created_at: ago(20) }));
+  const set = DEMO_SETS[S.demoType];
+  const products = set ? set.p.map(([name, variant, unit, b, s, q, category, exp]) => ({ id: uid(), shop_id: sid, name, variant: variant || null, unit, buy_price: b, sell_price: s, stock_qty: q * 3, low_stock_at: Math.max(2, Math.round(q / 5)), active: true, category, sku: null,
+      expiry: exp ? new Date(now + exp * 864e5).toISOString().slice(0, 10) : null, created_at: ago(20) }))
+    : P.map(([name, variant, unit, b, s, q]) => ({ id: uid(), shop_id: sid, name, variant: variant || null, unit, buy_price: b, sell_price: s, stock_qty: q + 40, low_stock_at: 8, active: true, category: null, sku: null, expiry: null, created_at: ago(20) }));
   const customers = [['Jane Wanjiku', '0712345678', 3000], ['Kiprop', '0722000111', null], ['Achieng', '0733444555', 1500], ['Mzee Rotich', '0711222333', null]]
     .map(([name, phone, lim], i) => ({ id: uid(), shop_id: sid, name, phone, credit_limit: lim, active: true, created_at: ago(30 - i) }));
   const sales = [], sale_items = [], debt_payments = [], expenses = [], stock_movements = [];
@@ -39,10 +83,11 @@ function demoData() {
     if (d % 3 === 0) expenses.push({ id: uid(), shop_id: sid, category: 'Transport', label: 'Boda to wholesaler', amount: 200, paid_from: 'cash', spent_on: nbDate(ago(d)), created_at: ago(d) });
   }
   // Products the demo shows as running low
-  products.find((p) => p.name == 'Salt').stock_qty = 4; products.find((p) => p.name == 'Toothpaste').stock_qty = 3;
+  const byName = (n, i) => products.find((p) => p.name == n) || products[i];
+  byName('Salt', 3).stock_qty = 4; byName('Toothpaste', 6).stock_qty = 3;
   expenses.push({ id: uid(), shop_id: sid, category: 'Electricity', label: 'Tokens', amount: 1000, paid_from: 'mpesa', spent_on: nbDate(ago(6)), created_at: ago(6) });
   // A stock-take last week found 3 kg of sugar and 2 bars of soap missing
-  [['Sugar', -3], ['Bar soap', -2]].forEach(([n, c]) => stock_movements.push({ id: uid(), shop_id: sid, product_id: products.find((p) => p.name == n).id, change: c, reason: 'stocktake', created_at: ago(4) }));
+  [['Sugar', -3, 0], ['Bar soap', -2, 1]].forEach(([n, c, i]) => stock_movements.push({ id: uid(), shop_id: sid, product_id: byName(n, i).id, change: c, reason: 'stocktake', created_at: ago(4) }));
   const jane = customers[0];
   debt_payments.push({ id: uid(), shop_id: sid, customer_id: jane.id, amount: 300, method: 'mpesa', mpesa_code: 'SKL2DEMO1', created_at: ago(2) });
   const supplier = { id: uid(), shop_id: sid, name: 'Kabarnet Wholesalers', phone: '0722000000', active: true, created_at: ago(15) };
@@ -132,6 +177,11 @@ function demoBackend(db) {
   async function rpc(fn, a) {
     switch (fn) {
       case 'shop_report': return { data: report(a.p_from, a.p_to), error: null };
+      case 'customer_points': {
+        const per = +((S.shop.loyalty || {}).per) || 100, by = {};
+        db.sales.filter((x) => x.customer_id && !x.voided).forEach((x) => { const b = by[x.customer_id] = by[x.customer_id] || { t: 0, u: 0 }; b.t += +x.total; b.u += +(x.points_used || 0); });
+        return { data: Object.entries(by).map(([customer_id, b]) => ({ customer_id, earned: Math.floor(b.t / per), used: b.u })), error: null };
+      }
       case 'restock_product': {
         const p = db.products.find((x) => x.id == a.p_product); p.stock_qty = rq(+p.stock_qty + +a.p_qty);
         if (a.p_buy != null) p.buy_price = a.p_buy; if (a.p_sell != null) p.sell_price = a.p_sell; if (a.p_expiry) p.expiry = a.p_expiry;
@@ -181,7 +231,9 @@ function demoBackend(db) {
   return { query, rpc, notInDemo };
 }
 
-function startDemo() {
+function startDemo(type) {
+  if (!type) { const m = location.search.match(/[?&]demo=([a-z]+)/); type = m ? m[1] : 'general'; }
+  S.demoType = DEMO_SETS[type] ? type : 'general';
   const be = demoBackend(demoData());
   S.demo = true; S.uid = 'demo'; S.email = 'demo@duka'; S.role = 'owner'; S.admin = false; S.settings = {}; S.perms = null;
   sb.from = be.query; sb.rpc = be.rpc;
@@ -189,10 +241,13 @@ function startDemo() {
   sb.auth.signOut = async () => exitDemo();
   sb.auth.updateUser = async () => be.notInDemo; sb.auth.signInWithPassword = async () => be.notInDemo;
   S.shop = { id: DEMO_SHOP_ID, name: 'Mama Wanjiku Shop', phone: '0712000000', type: 'general', plan: 'standard', paid_until: '2099-12-31', referral_code: 'DEMO01', pay_type: 'till', pay_number: '123456', receipt_footer: 'Karibu tena!', kra_pin: null, ui_mode: 'simple' };
+  const set = DEMO_SETS[S.demoType]; if (set) Object.assign(S.shop, { name: set.name, type: S.demoType, receipt_footer: set.footer });
   S.members = [{ role: 'owner', shops: S.shop }]; S.tab = 'today';
   return load().then(() => render());
 }
 function exitDemo(signup) { location.href = location.pathname + (signup ? '#signup' : ''); }
 function demoBar() {
-  return `<div class="ob"><span>👀 <b>Demo shop.</b> Try anything: nothing is saved.</span><button class="s p" onclick="exitDemo(true)">Create my free shop</button></div>`;
+  const nm = (t) => t == 'general' ? 'General duka' : (TYPES.find((x) => x[0] == t) || [0, t])[1];
+  return `<div class="ob"><span>👀 <b>Demo shop.</b> Try anything: nothing is saved.</span><button class="s p" onclick="exitDemo(true)">Create my free shop</button></div>
+  <div class="demosw"><label class="lb" for="dtyp">Show the demo for:</label><select id="dtyp" onchange="location.search='?demo='+this.value">${DEMO_TYPES.map((t) => `<option value="${t}" ${t == S.demoType ? 'selected' : ''}>${esc(nm(t))}</option>`).join('')}</select></div>`;
 }

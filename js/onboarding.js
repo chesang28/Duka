@@ -14,6 +14,24 @@ function onboardingSteps() {
     { k: 'install', done: isInstalled(), t: 'Put Duka on your home screen', d: 'Opens like an app and works without internet.', b: 'Install', f: 'installApp()' },
   ];
 }
+// Last 7 days of a trial or plan: the owner sees what Duka has kept for them and how to keep going.
+// The sales count is fetched once per day and cached on the phone.
+function planEndCard() {
+  if (S.role != 'owner' || !S.shop || S.shop.is_branch || !S.shop.paid_until) return '';
+  const d = Math.round((new Date(S.shop.paid_until + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 864e5);
+  if (d < 0 || d > 7) return '';
+  const k = 'duka:salescount:' + S.shop.id + ':' + today(), n = lsGet(k);
+  if (n == null && !S.scFetching && !S.offline) {
+    S.scFetching = true;
+    sb.from('sales').select('id', { count: 'exact', head: true }).eq('shop_id', S.shop.id).eq('voided', false)
+      .then(({ count }) => { S.scFetching = false; if (count != null) { lsSet(k, String(count)); if (S.tab == 'today') render(); } }, () => { S.scFetching = false; });
+  }
+  const trial = S.shop.plan == 'trial', when = d == 0 ? 'today' : d == 1 ? 'tomorrow' : `in ${d} days`;
+  const kept = [n != null && +n ? `${n} sales` : '', S.products.length ? `${S.products.length} products` : '', owed() ? `${kes(owed())} owed to you` : ''].filter(Boolean);
+  return `<div class="card planend${d <= 3 ? ' hot' : ''}"><span class="pn">⏳ ${trial ? 'Your free trial' : 'Your plan'} ends ${when} (${dLabel(S.shop.paid_until)})</span>
+  <small>${kept.length ? 'Duka is keeping ' + kept.join(', ') + ' for you. ' : ''}Choose a plan to keep selling without a break. From KES 500 a month, paid by M-Pesa.</small>
+  <p><button class="p" onclick="showPlans()">Choose a plan</button></p></div>`;
+}
 function onboardingCard() {
   if (S.role != 'owner' || S.demo || lsGet('duka:onb-hide:' + S.shop.id)) return '';
   const st = onboardingSteps(), n = st.filter((x) => x.done).length;

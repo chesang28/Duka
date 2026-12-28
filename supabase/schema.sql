@@ -1713,3 +1713,84 @@ begin
     execute n;
   end loop;
 end $$;
+
+-- ===== duka_23: admin view of how actively each shop uses Duka this week =====
+create or replace function public.admin_shop_activity()
+returns table (shop_id uuid, sales_7d bigint, amount_7d numeric, days_active_7d bigint, staff_sales_7d bigint, staff_last_sale timestamptz, customers bigint, owed numeric)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'Not allowed'; end if;
+  return query
+  select s.id,
+    (select count(*) from public.sales x where x.shop_id = s.id and not x.voided and x.created_at > now() - interval '7 days'),
+    coalesce((select sum(x.total) from public.sales x where x.shop_id = s.id and not x.voided and x.created_at > now() - interval '7 days'), 0),
+    (select count(distinct (x.created_at at time zone 'Africa/Nairobi')::date) from public.sales x where x.shop_id = s.id and not x.voided and x.created_at > now() - interval '7 days'),
+    (select count(*) from public.sales x join public.shop_members m on m.shop_id = s.id and m.user_id = x.created_by and m.role <> 'owner'
+       where x.shop_id = s.id and not x.voided and x.created_at > now() - interval '7 days'),
+    (select max(x.created_at) from public.sales x join public.shop_members m on m.shop_id = s.id and m.user_id = x.created_by and m.role <> 'owner'
+       where x.shop_id = s.id and not x.voided),
+    (select count(*) from public.customers c where c.shop_id = s.id),
+    coalesce((select sum(greatest(b.balance, 0)) from public.customer_balances b where b.shop_id = s.id), 0)
+  from public.shops s;
+end $$;
+revoke all on function public.admin_shop_activity() from public, anon;
+grant execute on function public.admin_shop_activity() to authenticated;
+
+-- ===== duka_24: loyalty points =====
+-- shops.loyalty = {on, per (KES spent for 1 point), worth (KES one point takes off)}; sales.points_used.
+-- Earned = floor(customer's non-voided sales total / per). The database refuses using more points than a customer has,
+-- and allows a "Points" discount line (even for staff without the discount permission) only up to what those points are worth.
+alter table public.shops add column if not exists loyalty jsonb
+  constraint shops_loyalty_shape check (loyalty is null or (jsonb_typeof(loyalty) = 'object'
+    and coalesce((loyalty->>'per')::numeric, 0) between 1 and 100000 and coalesce((loyalty->>'worth')::numeric, 0) between 0.01 and 10000));
+grant update (loyalty) on public.shops to authenticated;
+alter table public.sales add column if not exists points_used integer not null default 0 constraint sales_points_used_check check (points_used >= 0 and points_used <= 1000000);
+
+create or replace function public.customer_points(p_shop uuid)
+returns table (customer_id uuid, earned bigint, used bigint)
+language sql stable security invoker set search_path = '' as $$
+  select x.customer_id,
+         floor(coalesce(sum(x.total), 0) / greatest(coalesce((select (s.loyalty->>'per')::numeric from public.shops s where s.id = p_shop), 100), 1))::bigint,
+         coalesce(sum(x.points_used), 0)::bigint
+  from public.sales x where x.shop_id = p_shop and x.customer_id is not null and not x.voided
+  group by x.customer_id;
+$$;
+grant execute on function public.customer_points(uuid) to authenticated;
+
+create or replace function private.check_sale_points() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare per numeric; bal numeric;
+begin
+  if new.points_used > 0 then
+    select (loyalty->>'per')::numeric into per from public.shops where id = new.shop_id and loyalty is not null and coalesce((loyalty->>'on')::boolean, true);
+    if per is null then raise exception 'Loyalty points are not turned on for this shop'; end if;
+    if new.customer_id is null then raise exception 'Choose the customer who is using points'; end if;
+    select floor(coalesce(sum(total), 0) / greatest(per, 1)) - coalesce(sum(points_used), 0) into bal
+      from public.sales where shop_id = new.shop_id and customer_id = new.customer_id and not voided;
+    if new.points_used > coalesce(bal, 0) then raise exception 'This customer has only % points', coalesce(bal, 0); end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_sale_points on public.sales;
+create trigger trg_sale_points before insert on public.sales for each row execute function private.check_sale_points();
+revoke all on function private.check_sale_points() from public, anon, authenticated;
+
+create or replace function private.check_sale_item_discount() returns trigger
+language plpgsql set search_path to 'public' as $$
+declare items numeric; pts integer; worth numeric;
+begin
+  if new.unit_price < 0 then
+    if new.product_id is not null then raise exception 'Only a discount line can have a negative price'; end if;
+    if new.name like 'Points%' then
+      select s.points_used, (sh.loyalty->>'worth')::numeric into pts, worth from sales s join shops sh on sh.id = s.shop_id where s.id = new.sale_id;
+      if coalesce(pts, 0) = 0 or worth is null then raise exception 'This sale did not use points'; end if;
+      if new.qty * -new.unit_price > pts * worth + 0.005 then raise exception 'The points discount is more than the points are worth'; end if;
+      if exists (select 1 from sale_items where sale_id = new.sale_id and name like 'Points%' and unit_price < 0) then raise exception 'Points already used on this sale'; end if;
+    elsif current_user in ('anon','authenticated') and not private.staff_can(new.shop_id, 'discount') then
+      raise exception 'You are not allowed to give discounts. Ask the shop owner.';
+    end if;
+    select coalesce(sum(qty * unit_price), 0) into items from sale_items where sale_id = new.sale_id;
+    if new.qty * -new.unit_price > items then raise exception 'The discount is more than the sale'; end if;
+  end if;
+  return new;
+end $$;

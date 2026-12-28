@@ -17,7 +17,7 @@ const VIEWS={
   const expiry=cfg().exp&&S.products.some(p=>p.expiry)?S.products.filter(p=>p.expiry&&p.expiry<=soon(30)).sort((a,b)=>a.expiry<b.expiry?-1:1).map(p=>`<div class="row">${pn(p)}<span class="ex">${p.expiry<=today()?'EXPIRED ':''}${p.expiry}</span></div>`).join('')||'<p>Nothing expiring soon.</p>':'';
   const upsell=own?`<div class="card"><span class="pn">See your profit, stock value and best sellers</span><small>Included in Standard and Premium.</small><p><button class="s" onclick="showPlans()">Upgrade</button></p></div>`:'';
   return`${S.members&&S.members.length>1?shopSwitcher():''}<div class="hero"><small>${new Date().toLocaleDateString('en-KE',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Nairobi'})}</small><h2>Habari, ${esc(S.shop.name)} 👋</h2></div>
-  ${onboardingCard()}${remindCard(true)}${simple?'':periodPicker()}${R?moneyHero(R,S.repPrev):''}
+  ${planEndCard()}${onboardingCard()}${remindCard(true)}${lowCard()}${simple?'':periodPicker()}${R?moneyHero(R,S.repPrev):''}
   <div class="qa"><button onclick="go('sell')"><i>🛒</i><span>New sale</span></button><button onclick="go('debts')"><i>📒</i><span>Debts</span></button>${own?`<button onclick="go('stock')"><i>📦</i><span>Stock</span></button>`:''}${!simple&&can('expenses')?'<button onclick="expenseForm()"><i>➕</i><span>+ Expense</span></button>':''}<button onclick="shareSummary()"><i>📤</i><span>${toBoss()?'Send to boss':"Send today's summary"}</span></button></div>
   ${R?bestSeller(R)+(simple?simpleCards(R):reportCards(R,S.repPrev)):'<p class="lb">Loading…</p>'}${isTodayRange()?savedCard():''}
   ${simple&&S.role!='staff'?'':sec('cash','💰 Cash and expenses',(R&&isTodayRange()?cashCheckCard(R):'')+expenseList())}
@@ -41,7 +41,7 @@ const fq=n=>{n=+n;return{0.25:'¼',0.5:'½',0.75:'¾'}[n]||String(rq(n))};
 const subtotal=()=>r2(Object.entries(S.cart).reduce((a,[id,q])=>a+q*price(S.products.find(p=>p.id==id)),0));
 // Discount on the whole sale: S.disc = {p:10} (percent) or {a:100} (KES). Saved as a "Discount" line so profit stays right.
 const discAmt=()=>{const d=S.disc,s=subtotal();if(!d||!s)return 0;return Math.min(s,r2(d.p!=null?s*d.p/100:d.a))};
-const total=()=>r2(subtotal()-discAmt());
+const total=()=>r2(subtotal()-discAmt()-(typeof ptsAmt=='function'?ptsAmt():0));
 function setDiscount(){if(!can('discount'))return;const s=subtotal(),v=prompt(`Discount for this sale (total ${kes(s)}).\nType an amount like 100, or a percent like 10%`,S.disc?(S.disc.p!=null?S.disc.p+'%':S.disc.a):'');
  if(v===null)return;const t=v.replace(/[\s,]/g,'').replace(/^(kes|ksh|sh)/i,'');if(!t||+t===0){S.disc=null;return cartChanged()}
  const m=t.match(/^(\d+(?:\.\d+)?)(%?)$/);if(!m)return alert('Type a number like 100, or a percent like 10%');
@@ -58,6 +58,7 @@ function cartView(){const e=Object.entries(S.cart);if(!e.length){S.disc=null;ret
   :can('discount')?`<button class="s discb" onclick="setDiscount()">🏷 Give a discount</button>`:''}
  <div class="m">${['cash','mpesa',...(can('credit')?['debt']:[]),'deposit'].map(m=>`<button class="${S.method==m?'on':''}" onclick="S.method='${m}';cartChanged()">${{cash:'💵',mpesa:'📱',debt:'📒',deposit:'🧾'}[m]} ${m=='mpesa'?'M-Pesa':m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
  ${S.method=='debt'||S.method=='deposit'?`<select onchange="if(this.value=='__new'){this.value='';customerForm(null,id=>{S.cust=id;render()})}else{S.cust=this.value;cartChanged()}"><option value="">Choose customer</option><option value="__new">+ New customer</option>${activeCustomers().map(c=>`<option value="${c.customer_id}" ${S.cust==c.customer_id?'selected':''}>${esc(c.name)}${+c.balance>0?' · owes '+kes(c.balance):''}</option>`).join('')}</select>${S.method=='debt'?custLine():depositBox()}`:''}
+ ${cartPoints()}
  ${S.method=='cash'?`<div class="g"><input id="given" type="number" inputmode="numeric" placeholder="Customer gave (optional)" value="${S.given||''}" oninput="S.given=this.value;$('#chg').innerHTML=changeText()"><div class="card" id="chg" style="padding:10px 12px">${changeText()}</div></div>`:''}
  <button class="p sellbtn" style="width:100%" onclick="checkout()">${S.method=='deposit'?'🧾 Keep aside':'Sell'} · ${kes(t)}</button><div class="cspace"></div>`}
 function changeText(){const g=+S.given,t=total();if(!g)return'<small>Change</small>';
@@ -96,13 +97,17 @@ async function checkout(){if(S.method=='deposit')return depositCheckout();
    if(S.role!='owner')return alert(msg+' Ask the owner.');if(!confirm(msg+' Sell anyway?'))return}}
  if(S.method=='mpesa')code=(prompt('M-Pesa code (optional)')||'').toUpperCase()||null;
  const sid=crypto.randomUUID();
- const sale={id:sid,shop_id:S.shop.id,customer_id:S.method=='debt'?S.cust:null,total:t,paid,method:S.method,mpesa_code:code,created_by:S.uid,created_at:new Date().toISOString()};
+ const pu=S.cust&&loyaltyOn()&&ptsAmt()>0?S.ptsUse:0,pa=pu?ptsAmt():0;
+ const sale={id:sid,shop_id:S.shop.id,customer_id:S.method=='debt'||(loyaltyOn()&&S.cust)?S.cust||null:null,total:t,paid,method:S.method,mpesa_code:code,created_by:S.uid,created_at:new Date().toISOString(),...(pu?{points_used:pu}:{})};
  const rows=items.map(({p,q})=>({id:crypto.randomUUID(),sale_id:sid,shop_id:S.shop.id,product_id:p.id,name:p.name+(p.variant?' · '+p.variant:''),qty:q,unit_price:price(p),unit_cost:p.buy_price}));
  const dsc=discAmt();if(dsc>0)rows.push({id:crypto.randomUUID(),sale_id:sid,shop_id:S.shop.id,product_id:null,name:'Discount'+(S.disc.p!=null?' '+fq(S.disc.p)+'%':''),qty:1,unit_price:-dsc,unit_cost:0});
+ if(pa>0)rows.push({id:crypto.randomUUID(),sale_id:sid,shop_id:S.shop.id,product_id:null,name:`Points (${pu})`,qty:1,unit_price:-pa,unit_cost:0});
  const x={sale,items:rows};let queued=false;
  try{if(!navigator.onLine)throw new Error('offline');await pushSale(x)}
  catch(e){if(!isNet(e))return alert(e.message||e);setQueue([...queue(),x]);queued=true;S.offline=!navigator.onLine}
- S.cart={};S.pr={};S.disc=null;S.cust='';S.q='';S.given='';
+ const earnedFor=sale.customer_id&&loyaltyOn()?sale.customer_id:null;
+ S.cart={};S.pr={};S.disc=null;S.cust='';S.q='';S.given='';S.ptsUse=0;
+ if(earnedFor&&queued){S.pts=S.pts||{};S.pts[earnedFor]=ptsOf(earnedFor)-pu+Math.floor(t/S.shop.loyalty.per)}
  if(queued){items.forEach(({p,q})=>p.stock_qty=+p.stock_qty-q);S.sales.unshift({...sale,voided:false,sale_items:rows,pending:true});saveCache()}
  else{try{await load();saveCache()}catch(e){}}
  render();showReceipt({...sale,voided:false,sale_items:rows,pending:queued})}
@@ -114,6 +119,7 @@ function receiptText(s){const r=receiptLines(s),L=[S.shop.name,S.shop.kra_pin?'K
  r.items.forEach(i=>L.push(+i.unit_price<0?`${i.name}: -${kes(-i.qty*i.unit_price)}`:`${i.name} x${+i.qty} @ ${kes(i.unit_price)} = ${kes(i.qty*i.unit_price)}`));
  L.push('----','TOTAL: '+kes(s.total),'Paid: '+kes(s.paid)+' ('+(s.method=='mpesa'?'M-Pesa':s.method=='deposit'?'deposit, paid over time':s.method)+')');
  if(+s.total>+s.paid)L.push('Balance: '+kes(s.total-s.paid));if(s.mpesa_code)L.push('M-Pesa: '+s.mpesa_code);if(s.voided)L.push('*** VOIDED ***');
+ if(s.customer_id&&loyaltyOn()&&!s.pending)L.push('Points balance: '+ptsOf(s.customer_id));
  if(payLine())L.push('',payLine());L.push('',footer());return L.filter((x,i)=>x!==''||i>3).join('\n')}
 function showReceipt(s){const r=receiptLines(s),ph=r.c&&r.c.phone?(r.c.phone.replace(/\D/g,'').replace(/^0/,'254')):'';
  document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet">
@@ -123,7 +129,7 @@ function showReceipt(s){const r=receiptLines(s),ph=r.c&&r.c.phone?(r.c.phone.rep
  ${r.items.map(i=>+i.unit_price<0?`<div class="l"><span>${esc(i.name)}</span><span>−${kes(-i.qty*i.unit_price)}</span></div>`:`<div>${esc(i.name)}</div><div class="l"><span>${+i.qty} × ${kes(i.unit_price)}</span><span>${kes(i.qty*i.unit_price)}</span></div>`).join('')}<hr>
  <div class="l t"><span>TOTAL</span><span>${kes(s.total)}</span></div><div class="l"><span>Paid (${s.method=='mpesa'?'M-Pesa':s.method=='deposit'?'deposit, paid over time':esc(s.method)})</span><span>${kes(s.paid)}</span></div>
  ${+s.total>+s.paid?`<div class="l"><span>Balance</span><span>${kes(s.total-s.paid)}</span></div>`:''}${s.mpesa_code?`<div class="l"><span>M-Pesa code</span><span>${esc(s.mpesa_code)}</span></div>`:''}
- ${r.c?`<div class="l"><span>Customer</span><span>${esc(r.c.name)}</span></div>`:''}${s.voided?'<div class="c t">*** VOIDED ***</div>':''}<hr>${payLine()?`<div class="c">${esc(payLine())}</div>`:''}<div class="c">${esc(footer())}</div></div>
+ ${r.c?`<div class="l"><span>Customer</span><span>${esc(r.c.name)}</span></div>`:''}${r.c&&loyaltyOn()&&!s.pending?`<div class="l"><span>⭐ Points balance</span><span>${ptsOf(r.c.customer_id)}</span></div>`:''}${s.voided?'<div class="c t">*** VOIDED ***</div>':''}<hr>${payLine()?`<div class="c">${esc(payLine())}</div>`:''}<div class="c">${esc(footer())}</div></div>
  <div class="m"><button onclick="window.print()">🖨 Print</button><a style="flex:1" href="https://wa.me/${ph}?text=${encodeURIComponent(receiptText(s))}" target="_blank" rel="noopener"><button style="width:100%">WhatsApp</button></a><button class="p" onclick="closeEdit()">Close</button></div></div></div>`)}
 async function sendSms(id,btn){if(S.shop.plan!='premium'){alert('SMS reminders are part of the Premium plan.');return showPlans()}
  if(!confirm('Send an SMS reminder to this customer?'))return;btn.disabled=true;
