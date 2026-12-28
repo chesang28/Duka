@@ -4,7 +4,7 @@
 import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
 
-const SKIP = /^(tests|supabase|cloudflare|dist)\/|\.md$|^package|^vercel\.json$|^wrangler\.jsonc$|^\./;
+const SKIP = /^(tests|supabase|cloudflare|dist|scripts)\/|\.md$|^package|^vercel\.json$|^wrangler\.jsonc$|^\./;
 const TYPES = { html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8',
   json:'application/json', xml:'application/xml; charset=utf-8', webmanifest:'application/manifest+json', svg:'image/svg+xml', txt:'text/plain; charset=utf-8',
   png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', ico:'image/x-icon', woff2:'font/woff2' };
