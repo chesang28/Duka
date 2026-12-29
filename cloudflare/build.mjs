@@ -3,6 +3,7 @@
 // Deploy: npx wrangler deploy   (runs this build first)
 import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 const SKIP = /^(tests|supabase|cloudflare|dist|scripts)\/|\.md$|^package|^vercel\.json$|^wrangler\.jsonc$|^\./;
 const TYPES = { html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8',
@@ -19,7 +20,9 @@ files.forEach((f, i) => {
   const out = `f/${i}.${TEXT.has(ext) ? 'txt' : 'bin'}`;
   copyFileSync(f, 'dist/' + out);
   imports.push(`import f${i} from './${out}';`);
-  entries.push(`[${JSON.stringify('/' + f)},[${JSON.stringify(TYPES[ext] || 'application/octet-stream')},f${i}]]`);
+  // A fingerprint of the file, so browsers can ask "changed?" and get a tiny 304 instead of the whole file again.
+  const etag = '"' + createHash('sha1').update(readFileSync(f)).digest('base64url').slice(0, 16) + '"';
+  entries.push(`[${JSON.stringify('/' + f)},[${JSON.stringify(TYPES[ext] || 'application/octet-stream')},f${i},${JSON.stringify(etag)}]]`);
 });
 const v = JSON.parse(readFileSync('vercel.json', 'utf8'));
 const rules = v.headers.map(h => [h.source.replace('/(.*)', '/'), h.source.endsWith('(.*)'), h.headers.map(x => [x.key, x.value])]);
@@ -40,6 +43,8 @@ export default{async fetch(req){
   const h=new Headers({'content-type':e[0]});
   for(const[s,pre,hs]of R)if(pre?p.startsWith(s):p===s)for(const[k,val]of hs)h.set(k,val);
   if(!h.has('cache-control'))h.set('cache-control','public, max-age=0, must-revalidate');
+  h.set('etag',e[2]);
+  if((req.headers.get('if-none-match')||'').split(/\s*,\s*/).includes(e[2]))return new Response(null,{status:304,headers:h});
   // Only the real domain should appear in Google; the workers.dev address is a backup.
   if(url.hostname.endsWith('.workers.dev'))h.set('x-robots-tag','noindex');
   if(req.method==='HEAD')return new Response(null,{headers:h});

@@ -1,6 +1,6 @@
 // Offline support: keeps the app itself on the phone. Shop data and the offline sales
 // queue live in the page (localStorage); this worker never caches Supabase API calls.
-const VERSION = 'duka-v49';
+const VERSION = 'duka-v50';
 const SHELL = [
   './', 'index.html', 'i18n.js', 'manifest.webmanifest',
   'js/core.js', 'js/errors.js', 'js/screens.js', 'js/shop.js', 'js/export.js', 'js/admin.js', 'js/stock-tools.js', 'js/reports.js', 'js/wow.js', 'js/more.js', 'js/deposits.js',
@@ -11,8 +11,9 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  // cache:'reload' skips the browser's own HTTP cache, so a new version never saves old files
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  // cache:'no-cache' asks the server "changed?" for each file: unchanged files come back as a tiny 304 from the
+  // browser's own cache, changed ones in full, so a new version never saves old files and nothing is fetched twice.
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -28,9 +29,16 @@ self.addEventListener('fetch', (e) => {
 
   // Pages: try the network first so updates arrive, fall back to the saved copy.
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req)
-      .then((res) => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); } return res; })
-      .catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('./'))));
+    // On a slow or flaky network, open the saved copy after 3 seconds instead of waiting; the fresh page still
+    // saves itself in the background for next time.
+    const net = fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); } return res; });
+    const saved = () => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('./'));
+    e.respondWith(new Promise((resolve) => {
+      let done = false; const finish = (r) => { if (!done && r) { done = true; resolve(r); } };
+      const t = setTimeout(() => saved().then(finish), 3000);
+      net.then((r) => { clearTimeout(t); finish(r); }, () => { clearTimeout(t); saved().then((r) => finish(r || Response.error())); });
+    }));
+    e.waitUntil(net.catch(() => {}));
     return;
   }
   // Files: serve the saved copy at once and refresh it in the background.
