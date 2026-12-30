@@ -43,6 +43,11 @@ const DEMO_SETS = {
     ['Foundation', 'Shade 3', 'bottle', 600, 1100, 12, 'Make-up', 400], ['Mascara', 'Black', 'pc', 300, 600, 15, 'Make-up', 25], ['Eyelashes', '', 'pkt', 120, 300, 40, 'Make-up'],
     ['Nail polish', 'Pink', 'bottle', 100, 250, 30, 'Nails', 500], ['Hair oil', '200ml', 'bottle', 180, 320, 25, 'Hair', 600], ['Relaxer', '', 'pc', 350, 550, 15, 'Hair', 400],
     ['Braids', 'Black, 1B', 'pkt', 180, 350, 50, 'Hair'], ['Perfume', '100ml', 'bottle', 900, 1800, 10, 'Fragrance', 900], ['Roll-on deodorant', '', 'pc', 150, 280, 30, 'Fragrance', 600], ['Shower gel', '500ml', 'bottle', 300, 500, 20, 'Bath', 600]] },
+  services: { name: 'Smart Cuts Salon & Barber', footer: 'Karibu tena! Book on WhatsApp.', workers: [['Brian', 40], ['Faith', 45], ['Kevo', 35]], p: [
+    ['Haircut (men)', '', 'job', 0, 200, 0, 'Barber', 0, 1], ['Kids haircut', '', 'job', 0, 150, 0, 'Barber', 0, 1], ['Shave', '', 'job', 0, 100, 0, 'Barber', 0, 1], ['Beard trim', '', 'job', 0, 100, 0, 'Barber', 0, 1],
+    ['Hair dye', '', 'job', 0, 500, 0, 'Barber', 0, 1], ['Braiding', 'Medium', 'job', 0, 1500, 0, 'Salon', 0, 1], ['Cornrows', '', 'job', 0, 500, 0, 'Salon', 0, 1], ['Wash and blow-dry', '', 'job', 0, 400, 0, 'Salon', 0, 1],
+    ['Relaxer application', '', 'job', 0, 600, 0, 'Salon', 0, 1], ['Weave fixing', '', 'job', 0, 800, 0, 'Salon', 0, 1], ['Manicure', '', 'job', 0, 400, 0, 'Nails', 0, 1], ['Pedicure', '', 'job', 0, 600, 0, 'Nails', 0, 1],
+    ['Hair oil', '200ml', 'bottle', 180, 320, 20, 'Products'], ['Hair food', '', 'pc', 120, 220, 15, 'Products'], ['Braids', 'Black, 1B', 'pkt', 180, 350, 30, 'Products']] },
 };
 const DEMO_TYPES = ['general', ...Object.keys(DEMO_SETS)];
 function demoData() {
@@ -54,7 +59,8 @@ function demoData() {
     ['Bar soap', '', 'pc', 90, 110, 30], ['Washing powder', '500g', 'pkt', 120, 140, 25], ['Matches', '', 'pkt', 3, 5, 100], ['Eggs', '', 'pc', 13, 16, 90],
     ['Soda', '500ml', 'bottle', 50, 60, 48], ['Toothpaste', '', 'pc', 85, 100, 3], ['Candles', '', 'pc', 15, 20, 50], ['Margarine', '250g', 'pc', 95, 115, 20]];
   const set = DEMO_SETS[S.demoType];
-  const products = set ? set.p.map(([name, variant, unit, b, s, q, category, exp]) => ({ id: uid(), shop_id: sid, name, variant: variant || null, unit, buy_price: b, sell_price: s, stock_qty: q * 3, low_stock_at: Math.max(2, Math.round(q / 5)), active: true, category, sku: null,
+  const workers = set && set.workers ? set.workers.map(([name, pct], i) => ({ id: uid(), shop_id: sid, name, phone: null, commission_pct: pct, active: true, created_at: ago(40 - i) })) : [];
+  const products = set ? set.p.map(([name, variant, unit, b, s, q, category, exp, svc]) => ({ id: uid(), shop_id: sid, name, variant: variant || null, unit, buy_price: b, sell_price: s, stock_qty: svc ? 0 : q * 3, low_stock_at: svc ? 0 : Math.max(2, Math.round(q / 5)), active: true, category, sku: null, is_service: !!svc,
       expiry: exp ? new Date(now + exp * 864e5).toISOString().slice(0, 10) : null, created_at: ago(20) }))
     : P.map(([name, variant, unit, b, s, q]) => ({ id: uid(), shop_id: sid, name, variant: variant || null, unit, buy_price: b, sell_price: s, stock_qty: q + 40, low_stock_at: 8, active: true, category: null, sku: null, expiry: null, created_at: ago(20) }));
   const customers = [['Jane Wanjiku', '0712345678', 3000], ['Kiprop', '0722000111', null], ['Achieng', '0733444555', 1500], ['Mzee Rotich', '0711222333', null]]
@@ -72,8 +78,9 @@ function demoData() {
       const id = uid(), lines = 1 + Math.floor(rnd() * 3); let total = 0; const its = [];
       for (let l = 0; l < lines; l++) {
         const p = pick(products), qty = p.unit == 'kg' ? pick([0.5, 1, 1, 2]) : 1 + Math.floor(rnd() * 3);
-        its.push({ id: uid(), sale_id: id, shop_id: sid, product_id: p.id, name: p.name + (p.variant ? ' · ' + p.variant : ''), qty, unit_price: p.sell_price, unit_cost: p.buy_price });
-        total += qty * p.sell_price; p.stock_qty = Math.max(0, p.stock_qty - qty);
+        const w = p.is_service && workers.length ? workers[Math.floor(rnd() * workers.length)] : null, q2 = p.is_service ? 1 : qty;
+        its.push({ id: uid(), sale_id: id, shop_id: sid, product_id: p.id, name: p.name + (p.variant ? ' · ' + p.variant : ''), qty: q2, unit_price: p.sell_price, unit_cost: p.buy_price, worker_id: w ? w.id : null, commission: w ? r2(q2 * p.sell_price * w.commission_pct / 100) : null });
+        total += q2 * p.sell_price; if (!p.is_service) p.stock_qty = Math.max(0, p.stock_qty - qty);
       }
       const r = rnd(), method = r < 0.55 ? 'cash' : r < 0.88 ? 'mpesa' : 'debt';
       const cust = method == 'debt' ? pick(customers) : null;
@@ -92,7 +99,7 @@ function demoData() {
   debt_payments.push({ id: uid(), shop_id: sid, customer_id: jane.id, amount: 300, method: 'mpesa', mpesa_code: 'SKL2DEMO1', created_at: ago(2) });
   const supplier = { id: uid(), shop_id: sid, name: 'Kabarnet Wholesalers', phone: '0722000000', active: true, created_at: ago(15) };
   return {
-    products, customers, sales, sale_items, debt_payments, expenses, stock_movements, layaways: [], layaway_payments: [],
+    products, customers, sales, sale_items, debt_payments, expenses, stock_movements, layaways: [], layaway_payments: [], workers,
     cash_counts: [{ id: uid(), shop_id: sid, day: nbDate(ago(1)), opening_float: 1000, expected: 6250, counted: 6200, difference: -50, note: null, counted_by: 'demo', created_at: ago(1, -8) }],
     staff_invites: [{ id: uid(), shop_id: sid, email: 'mary@example.com', user_id: 'demo-staff', perms: { credit: true, void: true, expenses: true, discount: false }, created_at: ago(10) }],
     suppliers: [supplier],
@@ -143,7 +150,8 @@ function demoBackend(db) {
       if (table == 'cash_counts') rows.forEach((r) => (r.difference = r2(r.counted - r.expected)));
       if (table == 'staff_invites') rows.forEach((r) => (r.join_code = /@phone\.duka\.invalid$/.test(r.email) ? String(Math.floor(Math.random() * 1e6)).padStart(6, '0') : null)); // like the database trigger
       (db[table] = db[table] || []).push(...rows);
-      if (table == 'sale_items') rows.forEach((i) => { const p = db.products.find((x) => x.id == i.product_id); if (p) p.stock_qty = rq(p.stock_qty - i.qty); });
+      if (table == 'sale_items') rows.forEach((i) => { const p = db.products.find((x) => x.id == i.product_id); if (p && !p.is_service) p.stock_qty = rq(p.stock_qty - i.qty);
+        const w = i.worker_id && (db.workers || []).find((x) => x.id == i.worker_id); i.commission = w && +i.unit_price > 0 ? r2(i.qty * i.unit_price * w.commission_pct / 100) : null; });
       return ok(st.single ? rows[0] : rows);
     }
     if (st.op == 'update') { (db[table] || []).filter(match).forEach((r) => Object.assign(r, st.p)); return ok(null); }
@@ -177,6 +185,13 @@ function demoBackend(db) {
   async function rpc(fn, a) {
     switch (fn) {
       case 'shop_report': return { data: report(a.p_from, a.p_to), error: null };
+      case 'worker_earnings': {
+        const by = {};
+        db.sale_items.filter((i) => i.worker_id && +i.unit_price > 0).forEach((i) => { const s = db.sales.find((x) => x.id == i.sale_id); const d = s && nbDate(s.created_at);
+          if (!s || s.voided || d < a.p_from || d > a.p_to) return; const b = by[i.worker_id] = by[i.worker_id] || { worker_id: i.worker_id, jobs: 0, sales: 0, commission: 0 };
+          b.jobs++; b.sales = r2(b.sales + i.qty * i.unit_price); b.commission = r2(b.commission + +(i.commission || 0)); });
+        return { data: Object.values(by), error: null };
+      }
       case 'customer_points': {
         const per = +((S.shop.loyalty || {}).per) || 100, by = {};
         db.sales.filter((x) => x.customer_id && !x.voided).forEach((x) => { const b = by[x.customer_id] = by[x.customer_id] || { t: 0, u: 0 }; b.t += +x.total; b.u += +(x.points_used || 0); });

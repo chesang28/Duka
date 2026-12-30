@@ -17,7 +17,7 @@ const R = []; const check = (n, ok, x = '') => R.push(`${ok ? 'PASS' : 'FAIL'}  
     await p.close();
   }
   const page = await open('?demo=general');
-  check('demo switcher lists every shop type', (await page.locator('#dtyp option').count()) == 7);
+  check('demo switcher lists every shop type', (await page.locator('#dtyp option').count()) == 8);
 
   // Plan-ending card: owner, 5 days left
   await page.evaluate(() => { S.shop.plan = 'trial'; S.shop.paid_until = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10); go('today'); });

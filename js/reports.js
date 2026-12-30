@@ -102,11 +102,11 @@ function cashCountHistory(){const L=(S.counts||[]).slice(0,10);if(!L.length)retu
  return`<h3>Cash counts</h3>${L.map(c=>`<div class="row"><div>${dLabel(c.day)} ${hm(c.created_at)}<small>expected ${kes(c.expected)} · counted ${kes(c.counted)} · by ${esc(nm(c.counted_by))}${c.note?' · '+esc(c.note):''}</small></div><b class="${+c.difference<0?'low':''}">${+c.difference==0?'✔':(+c.difference>0?'+':'')+kes(c.difference)}</b></div>`).join('')}`}
 // Order list for the supplier from "Running low"
 // Home screen: what is running low, with one tap to the order list for the supplier.
-function lowCard(){const low=S.products.filter(p=>p.stock_qty<=p.low_stock_at).sort((a,b)=>a.stock_qty-b.stock_qty);if(!low.length)return'';
+function lowCard(){const low=S.products.filter(isLow).sort((a,b)=>a.stock_qty-b.stock_qty);if(!low.length)return'';
  const names=low.slice(0,4).map(p=>esc(p.name)+(p.variant?' '+esc(p.variant):'')).join(', ')+(low.length>4?` +${low.length-4} more`:'');
  const canOrder=S.role=='owner'||can('stock');
  return`<div class="card lowc"><span class="pn">📦 ${low.length} item(s) running low</span><small>${names}</small>${canOrder?`<p><button class="s" onclick="orderList()">Make an order list</button></p>`:''}</div>`}
-function orderList(){const low=S.products.filter(p=>p.stock_qty<=p.low_stock_at).sort((a,b)=>a.name.localeCompare(b.name));
+function orderList(){const low=S.products.filter(isLow).sort((a,b)=>a.name.localeCompare(b.name));
  const qty=p=>Math.max(Math.ceil(+p.low_stock_at*2- +p.stock_qty),Math.ceil(+p.low_stock_at)||1);
  const txt=`Hello, please bring for ${S.shop.name}:\n`+low.map(p=>`- ${p.name}${p.variant?' '+p.variant:''}: ${qty(p)} ${p.unit}`).join('\n')+`\nThank you.`;closeEdit();
  document.body.insertAdjacentHTML('beforeend',`<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>Order list</h3>

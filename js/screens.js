@@ -12,7 +12,7 @@ const VIEWS={
   <div class="g"><div class="card">Total owed<b>${kes(r2(tot))}</b><small>${d.length} customer(s)</small></div><div class="card">Over 30 days<b class="${odv?'low':''}">${kes(r2(odv))}</b><small>${od.length} customer(s)</small></div></div>
   <div class="m"><button class="${all?'':'on'}" onclick="S.df='owe';render()">Who owes you</button><button class="${all?'on':''}" onclick="S.df='all';render()">All customers</button></div>
   ${S.customers.length?`<input placeholder="Search customers" value="${esc(S.dq||'')}" oninput="S.dq=this.value;$('#dl').innerHTML=debtList()">`:''}<div id="dl">${debtList()}</div>`},
- today:()=>{const R=S.rep,low=S.products.filter(p=>p.stock_qty<=p.low_stock_at),own=S.role=='owner',simple=isSimple();
+ today:()=>{const R=S.rep,low=S.products.filter(isLow),own=S.role=='owner',simple=isSimple();
   const lowList=low.map(p=>`<div class="row">${pn(p)}<span class="low">${fq(p.stock_qty)} ${esc(p.unit)} left</span></div>`).join('')||'<p>Nothing low.</p>';
   const expiry=cfg().exp&&S.products.some(p=>p.expiry)?S.products.filter(p=>p.expiry&&p.expiry<=soon(30)).sort((a,b)=>a.expiry<b.expiry?-1:1).map(p=>`<div class="row">${pn(p)}<span class="ex">${p.expiry<=today()?'EXPIRED ':''}${p.expiry}</span></div>`).join('')||'<p>Nothing expiring soon.</p>':'';
   const upsell=own?`<div class="card"><span class="pn">See your profit, stock value and best sellers</span><small>Included in Standard and Premium.</small><p><button class="s" onclick="showPlans()">Upgrade</button></p></div>`:'';
@@ -30,8 +30,8 @@ const VIEWS={
 
 // Tap anywhere on a product to add it.
 // Sell: products as picture tiles; a tile shows how many are already in the cart.
-function plist(){const q=S.q;return S.products.filter(p=>matches(p.name+' '+(p.variant||'')+' '+(p.category||'')+' '+(p.sku||''),q)).map(p=>{const n=S.cart[p.id],low=p.stock_qty<=p.low_stock_at;
- return`<div class="row tap pt${n?' in':''}" onclick="tapAdd('${p.id}')">${n?`<b class="qn">${fq(n)}</b><button class="qm" aria-label="Remove one" onclick="event.stopPropagation();tapDec('${p.id}')">−</button>`:''}${pIcon(p)}<span class="ptn">${esc(p.name)}${p.variant?`<span class="pvr">${cdot(p.variant)}${esc(p.variant)}</span>`:cdot(p.name)}</span><b class="ptp">${kes(p.sell_price)}<small>/${esc(p.unit)}</small></b><small class="${low?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</small></div>`}).join('')||'<p>No products. Add some in Stock.</p>'}
+function plist(){const q=S.q;return S.products.filter(p=>matches(p.name+' '+(p.variant||'')+' '+(p.category||'')+' '+(p.sku||''),q)).map(p=>{const n=S.cart[p.id],low=isLow(p);
+ return`<div class="row tap pt${n?' in':''}" onclick="tapAdd('${p.id}')">${n?`<b class="qn">${fq(n)}</b><button class="qm" aria-label="Remove one" onclick="event.stopPropagation();tapDec('${p.id}')">−</button>`:''}${pIcon(p)}<span class="ptn">${esc(p.name)}${p.variant?`<span class="pvr">${cdot(p.variant)}${esc(p.variant)}</span>`:cdot(p.name)}</span><b class="ptp">${kes(p.sell_price)}<small>/${esc(p.unit)}</small></b>${p.is_service?'<small>service</small>':`<small class="${low?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</small>`}</div>`}).join('')||'<p>No products. Add some in Stock.</p>'}
 // After any cart change: redraw the cart and the tiles' counts.
 function cartChanged(){$('#cart').innerHTML=cartView();const pl=$('#pl');if(pl)pl.innerHTML=plist()}
 // Loose goods sold by weight, volume or length get quick amounts and "sell by money".
@@ -51,14 +51,14 @@ function setDiscount(){if(!can('discount'))return;const s=subtotal(),v=prompt(`D
  S.disc=d;cartChanged()}
 function cartView(){const e=Object.entries(S.cart);if(!e.length){S.disc=null;return''}const t=total(),d=discAmt();
  return`<button class="cbar" onclick="$('#cart').scrollIntoView({behavior:'smooth',block:'start'})"><span>🛒 ${e.length} item(s)</span><b>${kes(t)}</b><span class="go">Pay ›</span></button>
- <h3 style="display:flex;justify-content:space-between;align-items:center">Cart <button class="s" onclick="clearCart()">Clear cart</button></h3>${e.map(([id,q])=>{const p=S.products.find(x=>x.id==id),qs=LOOSE[p.unit];return`<div class="row cl"><div>${pIcon(p)}${pn(p)} × ${fq(q)} ${esc(p.unit)}<small>${kes(r2(q*price(p)))}${q>p.stock_qty?` · <span class="low">only ${fq(p.stock_qty)} in stock</span>`:''}</small>
+ <h3 style="display:flex;justify-content:space-between;align-items:center">Cart <button class="s" onclick="clearCart()">Clear cart</button></h3>${e.map(([id,q])=>{const p=S.products.find(x=>x.id==id),qs=LOOSE[p.unit];return`<div class="row cl"><div>${pIcon(p)}${pn(p)} × ${fq(q)} ${esc(p.unit)}<small>${kes(r2(q*price(p)))}${!p.is_service&&q>p.stock_qty?` · <span class="low">only ${fq(p.stock_qty)} in stock</span>`:''}</small>
   ${qs?`<div class="chips">${qs.map(v=>`<button class="s${+q==v?' on':''}" onclick="setQ('${id}',${v})">${fq(v)}</button>`).join('')}<button class="s" onclick="byMoney('${id}')">By KES</button></div>`:''}</div>
   <div class="qb"><button class="s" onclick="dec('${id}')">−</button><button class="s" onclick="add('${id}',true)">+</button><button class="s" onclick="setQty('${id}')">Qty</button>${can('discount')?`<button class="s" onclick="setPrice('${id}')">Price</button>`:''}</div></div>`}).join('')}
  ${d?`<div class="row disc"><div>🏷 Discount${S.disc.p!=null?' '+fq(S.disc.p)+'%':''}<small>Before discount ${kes(subtotal())}</small></div><b>−${kes(d)}</b><button class="s" onclick="setDiscount()">Edit</button><button class="s" onclick="S.disc=null;cartChanged()">✕</button></div>`
   :can('discount')?`<button class="s discb" onclick="setDiscount()">🏷 Give a discount</button>`:''}
  <div class="m">${['cash','mpesa',...(can('credit')?['debt']:[]),'deposit'].map(m=>`<button class="${S.method==m?'on':''}" onclick="S.method='${m}';cartChanged()">${{cash:'💵',mpesa:'📱',debt:'📒',deposit:'🧾'}[m]} ${m=='mpesa'?'M-Pesa':m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
  ${S.method=='debt'||S.method=='deposit'?`<select onchange="if(this.value=='__new'){this.value='';customerForm(null,id=>{S.cust=id;render()})}else{S.cust=this.value;cartChanged()}"><option value="">Choose customer</option><option value="__new">+ New customer</option>${activeCustomers().map(c=>`<option value="${c.customer_id}" ${S.cust==c.customer_id?'selected':''}>${esc(c.name)}${+c.balance>0?' · owes '+kes(c.balance):''}</option>`).join('')}</select>${S.method=='debt'?custLine():depositBox()}`:''}
- ${cartPoints()}
+ ${workerPick()}${cartPoints()}
  ${S.method=='cash'?`<div class="g"><input id="given" type="number" inputmode="numeric" placeholder="Customer gave (optional)" value="${S.given||''}" oninput="S.given=this.value;$('#chg').innerHTML=changeText()"><div class="card" id="chg" style="padding:10px 12px">${changeText()}</div></div>`:''}
  <button class="p sellbtn" style="width:100%" onclick="checkout()">${S.method=='deposit'?'🧾 Keep aside':'Sell'} · ${kes(t)}</button><div class="cspace"></div>`}
 function changeText(){const g=+S.given,t=total();if(!g)return'<small>Change</small>';
@@ -87,7 +87,7 @@ function byMoney(id){const p=S.products.find(x=>x.id==id),pr=price(p);if(!(pr>0)
 function clearCart(){if(Object.keys(S.cart).length>1&&!confirm('Clear the cart?'))return;S.cart={};S.pr={};S.disc=null;S.given='';cartChanged()}
 async function checkout(){if(S.method=='deposit')return depositCheckout();
  const items=Object.entries(S.cart).map(([id,q])=>({p:S.products.find(x=>x.id==id),q}));
- const over=items.filter(({p,q})=>q>p.stock_qty);if(over.length&&!confirm('Not enough stock: '+over.map(({p})=>p.name+' ('+p.stock_qty+' left)').join(', ')+'. Sell anyway?'))return;
+ const over=items.filter(({p,q})=>!p.is_service&&q>p.stock_qty);if(over.length&&!confirm('Not enough stock: '+over.map(({p})=>p.name+' ('+p.stock_qty+' left)').join(', ')+'. Sell anyway?'))return;
  if(S.method=='debt'&&!can('credit'))S.method='cash';
  const t=total();let paid=t,code=null;
  if(S.method=='debt'){if(!S.cust)return alert('Choose a customer');
@@ -99,16 +99,16 @@ async function checkout(){if(S.method=='deposit')return depositCheckout();
  const sid=crypto.randomUUID();
  const pu=S.cust&&loyaltyOn()&&ptsAmt()>0?S.ptsUse:0,pa=pu?ptsAmt():0;
  const sale={id:sid,shop_id:S.shop.id,customer_id:S.method=='debt'||(loyaltyOn()&&S.cust)?S.cust||null:null,total:t,paid,method:S.method,mpesa_code:code,created_by:S.uid,created_at:new Date().toISOString(),...(pu?{points_used:pu}:{})};
- const rows=items.map(({p,q})=>({id:crypto.randomUUID(),sale_id:sid,shop_id:S.shop.id,product_id:p.id,name:p.name+(p.variant?' · '+p.variant:''),qty:q,unit_price:price(p),unit_cost:p.buy_price}));
+ const rows=items.map(({p,q})=>({id:crypto.randomUUID(),sale_id:sid,shop_id:S.shop.id,product_id:p.id,name:p.name+(p.variant?' · '+p.variant:''),qty:q,unit_price:price(p),unit_cost:p.buy_price,...(S.worker?{worker_id:S.worker}:{})}));
  const dsc=discAmt();if(dsc>0)rows.push({id:crypto.randomUUID(),sale_id:sid,shop_id:S.shop.id,product_id:null,name:'Discount'+(S.disc.p!=null?' '+fq(S.disc.p)+'%':''),qty:1,unit_price:-dsc,unit_cost:0});
  if(pa>0)rows.push({id:crypto.randomUUID(),sale_id:sid,shop_id:S.shop.id,product_id:null,name:`Points (${pu})`,qty:1,unit_price:-pa,unit_cost:0});
  const x={sale,items:rows};let queued=false;
  try{if(!navigator.onLine)throw new Error('offline');await pushSale(x)}
  catch(e){if(!isNet(e))return alert(e.message||e);setQueue([...queue(),x]);queued=true;S.offline=!navigator.onLine}
  const earnedFor=sale.customer_id&&loyaltyOn()?sale.customer_id:null;
- S.cart={};S.pr={};S.disc=null;S.cust='';S.q='';S.given='';S.ptsUse=0;
+ S.cart={};S.pr={};S.disc=null;S.cust='';S.q='';S.given='';S.ptsUse=0;S.worker='';
  if(earnedFor&&queued){S.pts=S.pts||{};S.pts[earnedFor]=ptsOf(earnedFor)-pu+Math.floor(t/S.shop.loyalty.per)}
- if(queued){items.forEach(({p,q})=>p.stock_qty=+p.stock_qty-q);S.sales.unshift({...sale,voided:false,sale_items:rows,pending:true});saveCache()}
+ if(queued){items.forEach(({p,q})=>{if(!p.is_service)p.stock_qty=+p.stock_qty-q});S.sales.unshift({...sale,voided:false,sale_items:rows,pending:true});saveCache()}
  else{try{await load();saveCache()}catch(e){}}
  render();showReceipt({...sale,voided:false,sale_items:rows,pending:queued})}
 
@@ -141,12 +141,14 @@ function productForm(){closeEdit();document.body.insertAdjacentHTML('beforeend',
  <input id="pn" placeholder="Name" maxlength="120">${cfg().sku?`<div class="ib"><input id="sk" maxlength="64" placeholder="SKU / barcode (optional)"><button class="s" onclick="scanInto('sk')">📷</button></div>`:''}${cfg().cat||cfg().var?`<div class="${cfg().cat&&cfg().var?'g':''}">${cfg().cat?'<input id="pc" maxlength="60" placeholder="Category (optional)">':''}${cfg().var?`<input id="pv" placeholder="${cfg().varph}">`:''}</div>${cfg().var?'<p class="lb">Several colours or sizes? Separate them with commas, e.g. <b>Black, Grey, Navy</b>. Each one gets its own stock.</p>':''}`:''}
  <div class="g"><input id="pb" type="number" step="any" inputmode="decimal" placeholder="${S.role=='owner'?'Buy price':'Buy price (empty if unknown)'}"><input id="ps" type="number" step="any" inputmode="decimal" placeholder="Sell price"></div>
  <div class="g"><input id="pq" type="number" step="any" inputmode="decimal" placeholder="Quantity in stock"><select id="pu">${unitsFor().map(u=>`<option>${u}</option>`).join('')}</select></div>
+ <label class="row" style="margin:4px 0;cursor:pointer"><span>This is a service (no stock)</span><input id="psv" type="checkbox" style="width:22px;height:22px;margin:0" ${svcShop()?'checked':''}></label>
  <label class="lb">Warn me when stock reaches</label><input id="pr" type="number" step="any" value="5">${cfg().exp?'<label class="lb">Expiry date (earliest on the shelf)</label><input id="px" type="date">':''}
  <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="addProduct()">Save product</button></div></div></div>`);setTimeout(()=>$('#pn')&&$('#pn').focus(),50)}
 async function addProduct(){const v=i=>{const e=$('#'+i);return e?e.value.trim():''};if(!v('pn'))return alert('Enter a name');
  const vs=splitVars(v('pv')),many=vs.length>1;if(many&&v('sk'))return alert('A barcode belongs to one colour or size. Add the barcode later with Edit on each one.');
  if(planFull(Math.max(1,vs.length)))return;
  const base={shop_id:S.shop.id,name:plainText(v('pn')),buy_price:+v('pb')||0,sell_price:+v('ps')||0,stock_qty:+v('pq')||0,unit:v('pu'),category:plainText(v('pc'))||null,sku:v('sk')||null,expiry:v('px')||null,low_stock_at:v('pr')===''?5:(+v('pr')||0)};
+ const svc=!!($('#psv')&&$('#psv').checked);if(svc){base.is_service=true;base.stock_qty=0;base.low_stock_at=0}
  const {error}=await sb.from('products').insert((vs.length?vs:[null]).map(x=>({...base,variant:x&&plainText(x)})));
  if(error)return alert(/products_shop_sku/.test(error.message)?'That barcode is already used by another product':error.message);const nm=v('pn');closeEdit();await load();saveCache();render();toast(many?`✓ ${nm}: ${vs.length} colours/sizes added`:'✓ '+nm+' added')}
 
@@ -168,14 +170,14 @@ async function saveBuyFill(btn){const U=[...document.querySelectorAll('.bf')].fi
 function stockList(){const q=(S.sq||'').toLowerCase().trim(),c=S.sc||'',srt=S.ss||'name';
  let L=S.products.filter(p=>(!c||p.category==c)&&(!q||matches([p.name,p.variant,p.category,p.sku].join(' '),q)));
  const by={name:(a,b)=>a.name.localeCompare(b.name),
-  low:(a,b)=>((b.stock_qty<=b.low_stock_at)-(a.stock_qty<=a.low_stock_at))||(a.stock_qty/(a.low_stock_at||1))-(b.stock_qty/(b.low_stock_at||1)),
+  low:(a,b)=>(isLow(b)-isLow(a))||(a.stock_qty/(a.low_stock_at||1))-(b.stock_qty/(b.low_stock_at||1)),
   qty:(a,b)=>a.stock_qty-b.stock_qty, value:(a,b)=>b.stock_qty*b.buy_price-a.stock_qty*a.buy_price,
   exp:(a,b)=>(a.expiry||'9999')<(b.expiry||'9999')?-1:1,
   nobuy:(a,b)=>((+b.buy_price<=0)-(+a.buy_price<=0))||b.sell_price-a.sell_price||a.name.localeCompare(b.name),
   phi:(a,b)=>b.sell_price-a.sell_price||a.name.localeCompare(b.name), plo:(a,b)=>a.sell_price-b.sell_price||a.name.localeCompare(b.name)};
  L=L.sort(by[srt]||by.name);
  if(!L.length)return S.products.length?'<p>No products match.</p>':`<div class="card"><span class="pn">Add your stock the quick way</span><small>Pick from common items, type a list like an SMS, or scan barcodes.</small><p><button class="p" onclick="quickAdd()">⚡ Quick add</button></p></div>`;
- return L.map(p=>`<div class="row"><div>${pIcon(p)}${pn(p)}<small>${kes(p.sell_price)}/${esc(p.unit)} · <span class="${p.stock_qty<=p.low_stock_at?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</span>${p.stock_qty<=p.low_stock_at?' · reorder at '+p.low_stock_at:''}${meta(p)}${srt=='value'?' · value '+kes(r2(p.stock_qty*p.buy_price)):''}</small></div><div class="act"><button class="s" onclick="restock('${p.id}')">+ Stock</button><button class="s" onclick="editProduct('${p.id}')">Edit</button></div></div>`).join('')}
+ return L.map(p=>`<div class="row"><div>${pIcon(p)}${pn(p)}<small>${kes(p.sell_price)}/${esc(p.unit)} · ${p.is_service?'<span>service</span>':`<span class="${isLow(p)?'low':''}">${fq(p.stock_qty)} ${esc(p.unit)} left</span>${isLow(p)?' · reorder at '+p.low_stock_at:''}`}${meta(p)}${srt=='value'?' · value '+kes(r2(p.stock_qty*p.buy_price)):''}</small></div><div class="act"><button class="s" onclick="restock('${p.id}')">+ Stock</button><button class="s" onclick="editProduct('${p.id}')">Edit</button></div></div>`).join('')}
 
 // ---------- Delivery (restock) with current buying price ----------
 function debtSwitch(){if(S.role!='owner'||isSimple())return'';const sup=S.dmode=='sup';

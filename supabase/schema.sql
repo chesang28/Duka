@@ -1837,3 +1837,87 @@ begin
   end if;
   return new;
 end $$;
+
+-- ===== duka_27: services businesses (salons, barbers, cybers, car washes, laundries) =====
+-- Shop type 'services'; products.is_service (no stock: selling or voiding never changes stock);
+-- workers (no login; owner manages; members read); sale_items.worker_id + commission set by the database from the
+-- worker's rate; worker_earnings(shop, from, to).
+do $$
+declare f text; def text; n text;
+begin
+  foreach f in array array['public.create_shop(text,text,text,text,uuid)','public.admin_set_shop_type(uuid,text)'] loop
+    def := pg_get_functiondef(f::regprocedure);
+    n := replace(def, '''decor'',''cosmetics'',''other'')', '''decor'',''cosmetics'',''services'',''other'')');
+    if n = def then raise exception '% did not change; update by hand', f; end if;
+    execute n;
+  end loop;
+end $$;
+alter table public.products add column if not exists is_service boolean not null default false;
+create or replace function private.apply_sale_item_stock() returns trigger
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  if new.qty is null or new.qty <= 0 then raise exception 'Quantity must be greater than zero'; end if;
+  if not exists (select 1 from sales s where s.id = new.sale_id and s.shop_id = new.shop_id and not s.voided) then
+    raise exception 'Sale does not belong to this shop';
+  end if;
+  if new.product_id is not null then
+    if not exists (select 1 from products where id = new.product_id and shop_id = new.shop_id) then raise exception 'Product does not belong to this shop'; end if;
+    if not (select is_service from products where id = new.product_id) then
+      update products set stock_qty = stock_qty - new.qty where id = new.product_id and shop_id = new.shop_id;
+      insert into stock_movements (shop_id, product_id, change, reason) values (new.shop_id, new.product_id, -new.qty, 'sale');
+    end if;
+  end if;
+  return new;
+end $$;
+-- void_sale: stock is given back only for products that are not services (rewritten in place by the live migration).
+do $$
+declare def text; n text;
+begin
+  def := pg_get_functiondef('public.void_sale(uuid)'::regprocedure);
+  n := replace(def, 'from sale_items i where i.sale_id = v.id and i.product_id = p.id;', 'from sale_items i where i.sale_id = v.id and i.product_id = p.id and not p.is_service;');
+  n := replace(n, 'from sale_items i where i.sale_id = v.id and i.product_id is not null;', 'from sale_items i join products p on p.id = i.product_id where i.sale_id = v.id and not p.is_service;');
+  if n <> def then execute n; end if;
+end $$;
+create table if not exists public.workers (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  name text not null check (length(name) between 1 and 80),
+  phone text check (phone is null or length(phone) <= 30),
+  commission_pct numeric(5,2) not null default 0 check (commission_pct between 0 and 100),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists workers_shop on public.workers (shop_id);
+alter table public.workers enable row level security;
+create policy "members read workers" on public.workers for select using (private.is_shop_member(shop_id));
+create policy "owners add workers" on public.workers for insert with check (private.is_shop_owner(shop_id));
+create policy "owners edit workers" on public.workers for update using (private.is_shop_owner(shop_id)) with check (private.is_shop_owner(shop_id));
+create policy "owners remove workers" on public.workers for delete using (private.is_shop_owner(shop_id));
+grant select, insert, update, delete on public.workers to authenticated;
+alter table public.sale_items add column if not exists worker_id uuid references public.workers(id) on delete set null;
+alter table public.sale_items add column if not exists commission numeric(12,2);
+create or replace function private.set_sale_item_commission() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare pct numeric;
+begin
+  new.commission := null;
+  if new.worker_id is not null then
+    select commission_pct into pct from public.workers where id = new.worker_id and shop_id = new.shop_id;
+    if not found then raise exception 'This worker is not in this shop'; end if;
+    if new.unit_price > 0 then new.commission := round(new.qty * new.unit_price * pct / 100, 2); end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_sale_item_commission on public.sale_items;
+create trigger trg_sale_item_commission before insert on public.sale_items for each row execute function private.set_sale_item_commission();
+revoke all on function private.set_sale_item_commission() from public, anon, authenticated;
+create or replace function public.worker_earnings(p_shop uuid, p_from date, p_to date)
+returns table (worker_id uuid, jobs bigint, sales numeric, commission numeric)
+language sql stable security invoker set search_path = '' as $$
+  select i.worker_id, count(*), coalesce(sum(i.qty * i.unit_price), 0), coalesce(sum(i.commission), 0)
+  from public.sale_items i join public.sales s on s.id = i.sale_id
+  where i.shop_id = p_shop and s.shop_id = p_shop and not s.voided and i.worker_id is not null and i.unit_price > 0
+    and (s.created_at at time zone 'Africa/Nairobi')::date between p_from and p_to
+  group by i.worker_id;
+$$;
+grant execute on function public.worker_earnings(uuid, date, date) to authenticated;

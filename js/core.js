@@ -33,6 +33,9 @@ const PERIODS=[[1,30,1,'1 month'],[6,182,.9,'6 months · save 10%'],[12,365,10/1
 const planPrice=(p,mo)=>Math.round(PLANS[p].m*mo*PERIODS.find(x=>x[0]==mo)[2]);
 const planName=p=>p=='trial'?'Free trial':(PLANS[p]||{name:p}).name;
 const reports=()=>S.role!='staff'&&S.shop.plan!='basic';
+// Service items (haircut, printing, car wash) have no stock: never 'running low', never in stock-takes or order lists.
+const isLow=p=>!p.is_service&&+p.stock_qty<=+p.low_stock_at;
+const svcShop=()=>S.shop&&S.shop.type=='services';
 function pricingHTML(cur){return`<div class="plans">${Object.entries(PLANS).map(([k,p])=>`<div class="card plan${k==cur?' cur':''}${k=='standard'?' pop':''}">
  ${k=='standard'?'<em>Most popular</em>':''}<span class="pn">${p.name}</span><b>${kes(p.m)}<small>/month</small></b>
  <small>6 months ${kes(planPrice(k,6))} · 1 year ${kes(planPrice(k,12))}</small><ul>${p.f.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>`}
@@ -103,7 +106,7 @@ ${authPreview()}
 <div class="card"><span class="pn">📒 Never forget who owes you</span><small>Every debt recorded, with reminders on WhatsApp or SMS.</small></div>
 <div class="card"><span class="pn">📴 Works without internet</span><small>Keep selling when the network is down. Receipts by WhatsApp or printer.</small></div></div>
 <h3>Simple pricing</h3><p class="lb">Start with 30 days free, with all Standard features. Pay by M-Pesa. Save up to 2 months when you pay yearly.</p>${pricingHTML()}</div></details>
-<p class="lb foot">Duka ${APP_VERSION} · <a href="${LANG=="sw"?"home-sw.html":"home.html"}">What is Duka?</a> · <a href="https://wa.me/${SUPPORT_PHONE}" target="_blank" rel="noopener">WhatsApp ${PAY_TO}</a><br><span data-nt>${[["boutique","Boutiques"],["pharmacy","Pharmacies"],["agrovet","Agrovets"],["hardware","Hardware"],["decor","Home décor"],["cosmetics","Cosmetics"]].map(([s,n])=>`<a href="${s}${LANG=="sw"?"-sw":""}.html">${n}</a>`).join(" · ")}</span><br>By creating an account you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p></main>`;startPreview()}
+<p class="lb foot">Duka ${APP_VERSION} · <a href="${LANG=="sw"?"home-sw.html":"home.html"}">What is Duka?</a> · <a href="https://wa.me/${SUPPORT_PHONE}" target="_blank" rel="noopener">WhatsApp ${PAY_TO}</a><br><span data-nt>${[["boutique","Boutiques"],["pharmacy","Pharmacies"],["agrovet","Agrovets"],["hardware","Hardware"],["decor","Home décor"],["cosmetics","Cosmetics"],["services","Salons & services"]].map(([s,n])=>`<a href="${s}${LANG=="sw"?"-sw":""}.html">${n}</a>`).join(" · ")}</span><br>By creating an account you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p></main>`;startPreview()}
 async function auth(m){const raw=$('#em').value.trim(),p=$('#pw').value,ph=toMsisdn(raw),e=loginId(raw);
  if(!ph&&!/^\S+@\S+\.\S+$/.test(raw))return alert('Type your phone number (like 0712 345 678) or your email');
  if(m=='up'&&p.length<8)return alert('Password must be 8 or more characters');
@@ -133,7 +136,7 @@ function lockedView(){S.inApp=false;
 async function logout(){await sb.auth.signOut();S.uid=null;location.reload()}
 
 // ---------- Start-up: works online, and offline from the last saved copy ----------
-const CACHE_KEYS=['members','shop','role','admin','settings','products','customers','days','sales','invites','refs','rep','repPrev','exps','counts','team','perms','email','suppliers','pts'];
+const CACHE_KEYS=['members','shop','role','admin','settings','products','customers','days','sales','invites','refs','rep','repPrev','exps','counts','team','perms','email','suppliers','pts','workers'];
 function saveCache(){if(!S.uid||S.demo)return;const c={};CACHE_KEYS.forEach(k=>c[k]=S[k]);lsSet('duka:cache:'+S.uid,c)}
 async function boot(){
  if(S.demo)return render();
@@ -182,6 +185,7 @@ async function load(){const sid=S.shop.id;if(isSimple())S.per='today';
  if(S.role=='owner'){const {data:sp}=await sb.from('supplier_balances').select('*').eq('shop_id',sid).order('name');S.suppliers=sp||[]}else S.suppliers=[];
  try{await loadLays()}catch(e){S.lays=S.lays||[]}
  try{await loadPoints()}catch(e){S.pts=S.pts||{}}
+ try{await loadWorkers()}catch(e){S.workers=S.workers||[]}
  if(S.role=='owner'&&!S.demo&&S.rcDate===undefined){try{const {data}=await sb.rpc('my_recovery_code_date');S.rcDate=data||null}catch(e){}}
  try{await loadReport()}catch(e){if(!isNet(e))console.warn(e)}
  // Show sales still waiting to sync so the shop sees what it sold offline.

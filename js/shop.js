@@ -115,9 +115,9 @@ async function editProduct(id){const p=S.products.find(x=>x.id==id);
  if(error)return alert(error.message);await load();render()}
 
 const pn=p=>esc(p.name)+(p.variant?' · '+esc(p.variant):'');
-const TYPES=[['general','General shop / duka'],['hardware','Hardware'],['boutique','Boutique / clothes'],['pharmacy','Pharmacy / chemist'],['agrovet','Agrovet'],['decor','Home décor / flowers / bedding'],['cosmetics','Beauty / cosmetics'],['other','Other']];
-const VARPH={boutique:'Size / colour e.g. M, Black',hardware:'Size / spec e.g. 1/2 inch',pharmacy:'Strength e.g. 500mg',agrovet:'Pack size e.g. 1kg',decor:'Colour / size e.g. Red, Large',cosmetics:'Shade / size e.g. Nude, 100ml'};
-const TOP={hardware:['pc','m','kg','bag','L','roll','length','sheet','box'],boutique:['pc','pair','set','m'],pharmacy:['pc','pkt','box','bottle','ml','g'],agrovet:['kg','bag','pc','L','ml','g','pkt'],decor:['pc','set','pair','m','roll','box'],cosmetics:['pc','bottle','tube','ml','g','set','pkt','box']};
+const TYPES=[['general','General shop / duka'],['hardware','Hardware'],['boutique','Boutique / clothes'],['pharmacy','Pharmacy / chemist'],['agrovet','Agrovet'],['decor','Home décor / flowers / bedding'],['cosmetics','Beauty / cosmetics'],['services','Services (salon, barber, cyber, car wash)'],['other','Other']];
+const VARPH={boutique:'Size / colour e.g. M, Black',hardware:'Size / spec e.g. 1/2 inch',pharmacy:'Strength e.g. 500mg',agrovet:'Pack size e.g. 1kg',decor:'Colour / size e.g. Red, Large',cosmetics:'Shade / size e.g. Nude, 100ml',services:'Option e.g. Short hair, A4'};
+const TOP={hardware:['pc','m','kg','bag','L','roll','length','sheet','box'],boutique:['pc','pair','set','m'],pharmacy:['pc','pkt','box','bottle','ml','g'],agrovet:['kg','bag','pc','L','ml','g','pkt'],decor:['pc','set','pair','m','roll','box'],cosmetics:['pc','bottle','tube','ml','g','set','pkt','box'],services:['job','pc','page','kg','hr','set']};
 function unitsFor(){return cfg().units}
 S.pr={};
 const price=p=>S.pr[p.id]??p.sell_price;
@@ -142,7 +142,8 @@ const CFG={
  pharmacy:{cat:1,var:1,sku:1,exp:1,varph:'Strength e.g. 500mg',units:['pc','pkt','strip','box','bottle','ml','g']},
  agrovet:{cat:1,var:1,sku:1,exp:1,varph:'Pack size e.g. 1kg',units:['kg','bag','pc','L','ml','g','pkt','bottle']},
  decor:{cat:1,var:1,sku:1,exp:0,varph:'Colour / size e.g. Red, Large',units:['pc','set','pair','m','roll','box']},
- cosmetics:{cat:1,var:1,sku:1,exp:1,varph:'Shade / size e.g. Nude, 100ml',units:['pc','bottle','tube','ml','g','set','pkt','box']}};
+ cosmetics:{cat:1,var:1,sku:1,exp:1,varph:'Shade / size e.g. Nude, 100ml',units:['pc','bottle','tube','ml','g','set','pkt','box']},
+ services:{cat:1,var:1,sku:0,exp:0,varph:'Option e.g. Short hair, A4',units:['job','pc','page','kg','hr','set']}};
 const cfg=()=>CFG[S.shop.type]||CFG.general;
 
 S.sales=[];
@@ -181,6 +182,7 @@ function editProduct(id){
  <div class="g">${f('Buy price',`<input id="eb" type="number" step="any" value="${p.buy_price}"${dis(lockB)}>`)}${f('Sell price',`<input id="es" type="number" step="any" value="${p.sell_price}"${dis(lockS)}>`)}</div>
  <div class="g">${f('Stock quantity',`<input id="eq" type="number" step="any" value="${p.stock_qty}"${dis(lockQ)}>`)}${f('Unit',`<select id="eu">${units}</select>`)}</div>
  ${lockQ?'<p class="lb">To add stock tap + Stock. To correct a count use Stock-take. Both are recorded for the owner.</p>':''}
+ <label class="row" style="margin:4px 0;cursor:pointer"><span>This is a service (no stock)</span><input id="esv" type="checkbox" style="width:22px;height:22px;margin:0" ${p.is_service?'checked':''}></label>
  ${f('Warn me when stock reaches',`<input id="er" type="number" step="any" value="${p.low_stock_at}">`)}
  ${c.exp?f('Expiry date (earliest on the shelf)',`<input id="ex" type="date" value="${p.expiry||''}">`):''}
  <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="saveEdit('${p.id}')">Save</button></div>
@@ -196,6 +198,7 @@ async function saveEdit(id){
  if(g('ev')!==null)u.variant=g('ev')||null;
  if(g('ek')!==null)u.sku=g('ek')||null;
  if(g('ex')!==null)u.expiry=g('ex')||null;
+ if($('#esv'))u.is_service=$('#esv').checked;
  const {error}=await sb.from('products').update(u).eq('id',id);
  if(error)return alert(error.message.includes('products_shop_sku')?'That SKU is already used by another product':error.message);
  if(q!==+p.stock_qty)await sb.from('stock_movements').insert({shop_id:S.shop.id,product_id:id,change:q-p.stock_qty,reason:'adjustment'});
@@ -281,7 +284,7 @@ function summaryText(){const R=S.rep||{},[f,t]=periodRange(),P=S.repPrev,[, ,lbl
  L.push(`Owed to you: ${kes(owed())} (${debtors()} customers)`);
  if(f==t&&t==today()){const nw=S.products.filter(p=>p.active!==false&&String(p.created_at||'').slice(0,10)==t);
   if(nw.length){const nb=nw.filter(p=>!(+p.buy_price>0)).length;L.push(`New products today: ${nw.length}${nb?` (${nb} need a buying price)`:''}`)}}
- const low=S.products.filter(p=>p.stock_qty<=p.low_stock_at).map(p=>p.name+' ('+fq(p.stock_qty)+')');if(low.length)L.push('Running low: '+low.slice(0,8).join(', '));
+ const low=S.products.filter(isLow).map(p=>p.name+' ('+fq(p.stock_qty)+')');if(low.length)L.push('Running low: '+low.slice(0,8).join(', '));
  if(S.role=='staff'){const me=who(S.email);if(me)L.push('Sent by '+me)}
  return L.join('\n')}
 function shareSummary(){window.open('https://wa.me/'+(toBoss()?bossNum():'')+'?text='+encodeURIComponent(summaryText()),'_blank')}

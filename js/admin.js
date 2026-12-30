@@ -47,7 +47,7 @@ function adminList(){const q=(S.aq||'').toLowerCase(),f=S.af||'all',typ=t=>(TYPE
   ${s.deletion_requested_at?`<small class="ameta low">🗑 Owner asked to delete this shop on ${esc(String(s.deletion_requested_at).slice(0,10))}</small>`:''}
   <div class="aact">${s.parent_id?'':`<button class="p" onclick="adminPay('${s.id}')">+ Payment</button><button class="s" onclick="adminGift('${s.id}')">🎁 Days</button>`}${s.phone?`<a href="${esc(ownerWa(s))}" target="_blank" rel="noopener"><button class="s">💬 WhatsApp</button></a>`:''}<button class="s" onclick="adminType('${s.id}')">Type</button>${s.deletion_requested_at?`<button class="s" onclick="adminDelete('${s.id}')">Delete</button>`:''}</div></div>`}).join('')||'<p class="lb">No shops match.</p>'}
 // Demo shops to show a new client: one per shop type, full of products like theirs. Nothing is saved.
-function demoPicker(){const ic={general:'🛒',boutique:'👗',pharmacy:'💊',agrovet:'🌱',hardware:'🔧',decor:'💐',cosmetics:'💄'};
+function demoPicker(){const ic={general:'🛒',boutique:'👗',pharmacy:'💊',agrovet:'🌱',hardware:'🔧',decor:'💐',cosmetics:'💄',services:'✂️'};
  return`<div class="card adem"><span class="pn">▶ Show a client the demo</span><small>Opens a ready shop with products, sales and debts. Nothing is saved; "Create my free shop" or reload to come back.</small>
  <div class="adbtn">${DEMO_TYPES.map(t=>`<a class="btn s" href="index.html?demo=${t}">${ic[t]||'🏷️'} ${esc(t=='general'?'General duka':(TYPES.find(x=>x[0]==t)||[0,t])[1])}</a>`).join('')}</div></div>`}
 // This week's use: sales, on how many days, how many by staff, and money owed to the shop.
