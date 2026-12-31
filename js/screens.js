@@ -143,13 +143,18 @@ function productForm(){closeEdit();document.body.insertAdjacentHTML('beforeend',
  <div class="g"><input id="pq" type="number" step="any" inputmode="decimal" placeholder="Quantity in stock"><select id="pu">${unitsFor().map(u=>`<option>${u}</option>`).join('')}</select></div>
  <label class="row" style="margin:4px 0;cursor:pointer"><span>This is a service (no stock)</span><input id="psv" type="checkbox" style="width:22px;height:22px;margin:0" ${svcShop()?'checked':''}></label>
  <label class="lb">Warn me when stock reaches</label><input id="pr" type="number" step="any" value="5">${cfg().exp?'<label class="lb">Expiry date (earliest on the shelf)</label><input id="px" type="date">':''}
- <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="addProduct()">Save product</button></div></div></div>`);setTimeout(()=>$('#pn')&&$('#pn').focus(),50)}
-async function addProduct(){const v=i=>{const e=$('#'+i);return e?e.value.trim():''};if(!v('pn'))return alert('Enter a name');
+ <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="addProduct(this)">Save product</button></div></div></div>`);setTimeout(()=>$('#pn')&&$('#pn').focus(),50)}
+async function addProduct(btn){if(btn&&btn.disabled)return;const v=i=>{const e=$('#'+i);return e?e.value.trim():''};if(!v('pn'))return alert('Enter a name');
+ // Already in stock under the same name (and size/colour)? Usually a double tap or someone else already added it.
+ const same=S.products.find(p=>fold(p.name).trim()==fold(plainText(v('pn'))).trim()&&fold(p.variant||'')==fold(splitVars(v('pv'))[0]||''));
+ if(same&&!confirm(`${same.name}${same.variant?' ('+same.variant+')':''} is already in your stock (${fq(same.stock_qty)} ${same.unit}).\n\nTo add more of it, cancel and use + Stock instead.\n\nAdd it again as a separate product?`))return;
  const vs=splitVars(v('pv')),many=vs.length>1;if(many&&v('sk'))return alert('A barcode belongs to one colour or size. Add the barcode later with Edit on each one.');
  if(planFull(Math.max(1,vs.length)))return;
  const base={shop_id:S.shop.id,name:plainText(v('pn')),buy_price:+v('pb')||0,sell_price:+v('ps')||0,stock_qty:+v('pq')||0,unit:v('pu'),category:plainText(v('pc'))||null,sku:v('sk')||null,expiry:v('px')||null,low_stock_at:v('pr')===''?5:(+v('pr')||0)};
  const svc=!!($('#psv')&&$('#psv').checked);if(svc){base.is_service=true;base.stock_qty=0;base.low_stock_at=0}
+ if(btn){btn.disabled=true;btn.textContent='Saving…'}
  const {error}=await sb.from('products').insert((vs.length?vs:[null]).map(x=>({...base,variant:x&&plainText(x)})));
+ if(error){if(btn){btn.disabled=false;btn.textContent='Save product'}}
  if(error)return alert(/products_shop_sku/.test(error.message)?'That barcode is already used by another product':error.message);const nm=v('pn');closeEdit();await load();saveCache();render();toast(many?`✓ ${nm}: ${vs.length} colours/sizes added`:'✓ '+nm+' added')}
 
 // ---------- Stock list: search, sort, category ----------
