@@ -1921,3 +1921,29 @@ language sql stable security invoker set search_path = '' as $$
   group by i.worker_id;
 $$;
 grant execute on function public.worker_earnings(uuid, date, date) to authenticated;
+
+-- ===== duka_28: only the owner can turn a product into a service (or back) =====
+-- protect_product_staff gains: if new.is_service is distinct from old.is_service then raise exception
+--   'Only the owner can change whether a product is a service.';  (full function as applied live)
+create or replace function private.protect_product_staff() returns trigger
+language plpgsql set search_path to 'public' as $$
+begin
+  if current_user in ('anon','authenticated') and not private.is_shop_owner(old.shop_id) then
+    if new.id is distinct from old.id or new.shop_id is distinct from old.shop_id or new.created_at is distinct from old.created_at then
+      raise exception 'Not allowed';
+    end if;
+    if new.stock_qty is distinct from old.stock_qty and coalesce(current_setting('duka.stock_fn', true), '') <> 'on' then
+      raise exception 'Staff change stock with Delivery or Stock count, so it is recorded. Ask the owner to change the number directly.';
+    end if;
+    if new.buy_price is distinct from old.buy_price and coalesce(old.buy_price, 0) <> 0 then
+      raise exception 'Only the owner can change a buying price that is already set.';
+    end if;
+    if new.sell_price is distinct from old.sell_price and not private.staff_can(old.shop_id, 'discount') then
+      raise exception 'Only the owner (or staff allowed to change prices) can change a selling price.';
+    end if;
+    if new.is_service is distinct from old.is_service then
+      raise exception 'Only the owner can change whether a product is a service.';
+    end if;
+  end if;
+  return new;
+end $$;

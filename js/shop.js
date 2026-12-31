@@ -182,7 +182,7 @@ function editProduct(id){
  <div class="g">${f('Buy price',`<input id="eb" type="number" step="any" value="${p.buy_price}"${dis(lockB)}>`)}${f('Sell price',`<input id="es" type="number" step="any" value="${p.sell_price}"${dis(lockS)}>`)}</div>
  <div class="g">${f('Stock quantity',`<input id="eq" type="number" step="any" value="${p.stock_qty}"${dis(lockQ)}>`)}${f('Unit',`<select id="eu">${units}</select>`)}</div>
  ${lockQ?'<p class="lb">To add stock tap + Stock. To correct a count use Stock-take. Both are recorded for the owner.</p>':''}
- <label class="row" style="margin:4px 0;cursor:pointer"><span>This is a service (no stock)</span><input id="esv" type="checkbox" style="width:22px;height:22px;margin:0" ${p.is_service?'checked':''}></label>
+ <label class="row" style="margin:4px 0;cursor:pointer"><span>This is a service (no stock)</span><input id="esv" type="checkbox" style="width:22px;height:22px;margin:0" ${p.is_service?'checked':''}${dis(!own)}></label>
  ${f('Warn me when stock reaches',`<input id="er" type="number" step="any" value="${p.low_stock_at}">`)}
  ${c.exp?f('Expiry date (earliest on the shelf)',`<input id="ex" type="date" value="${p.expiry||''}">`):''}
  <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="saveEdit('${p.id}')">Save</button></div>
@@ -198,7 +198,7 @@ async function saveEdit(id){
  if(g('ev')!==null)u.variant=g('ev')||null;
  if(g('ek')!==null)u.sku=g('ek')||null;
  if(g('ex')!==null)u.expiry=g('ex')||null;
- if($('#esv'))u.is_service=$('#esv').checked;
+ if($('#esv')&&S.role=='owner')u.is_service=$('#esv').checked;
  const {error}=await sb.from('products').update(u).eq('id',id);
  if(error)return alert(error.message.includes('products_shop_sku')?'That SKU is already used by another product':error.message);
  if(q!==+p.stock_qty)await sb.from('stock_movements').insert({shop_id:S.shop.id,product_id:id,change:q-p.stock_qty,reason:'adjustment'});
