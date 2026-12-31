@@ -115,9 +115,9 @@ async function editProduct(id){const p=S.products.find(x=>x.id==id);
  if(error)return alert(error.message);await load();render()}
 
 const pn=p=>esc(p.name)+(p.variant?' · '+esc(p.variant):'');
-const TYPES=[['general','General shop / duka'],['hardware','Hardware'],['boutique','Boutique / clothes'],['pharmacy','Pharmacy / chemist'],['agrovet','Agrovet'],['decor','Home décor / flowers / bedding'],['cosmetics','Beauty / cosmetics'],['services','Services (salon, barber, cyber, car wash)'],['other','Other']];
-const VARPH={boutique:'Size / colour e.g. M, Black',hardware:'Size / spec e.g. 1/2 inch',pharmacy:'Strength e.g. 500mg',agrovet:'Pack size e.g. 1kg',decor:'Colour / size e.g. Red, Large',cosmetics:'Shade / size e.g. Nude, 100ml',services:'Option e.g. Short hair, A4'};
-const TOP={hardware:['pc','m','kg','bag','L','roll','length','sheet','box'],boutique:['pc','pair','set','m'],pharmacy:['pc','pkt','box','bottle','ml','g'],agrovet:['kg','bag','pc','L','ml','g','pkt'],decor:['pc','set','pair','m','roll','box'],cosmetics:['pc','bottle','tube','ml','g','set','pkt','box'],services:['job','pc','page','kg','hr','set']};
+const TYPES=[['general','General shop / duka'],['hardware','Hardware'],['boutique','Boutique / clothes'],['pharmacy','Pharmacy / chemist'],['agrovet','Agrovet'],['decor','Home décor / flowers / bedding'],['cosmetics','Beauty / cosmetics'],['carwash','Car wash'],['other','Other']];
+const VARPH={boutique:'Size / colour e.g. M, Black',hardware:'Size / spec e.g. 1/2 inch',pharmacy:'Strength e.g. 500mg',agrovet:'Pack size e.g. 1kg',decor:'Colour / size e.g. Red, Large',cosmetics:'Shade / size e.g. Nude, 100ml',carwash:'Vehicle e.g. Saloon, SUV'};
+const TOP={hardware:['pc','m','kg','bag','L','roll','length','sheet','box'],boutique:['pc','pair','set','m'],pharmacy:['pc','pkt','box','bottle','ml','g'],agrovet:['kg','bag','pc','L','ml','g','pkt'],decor:['pc','set','pair','m','roll','box'],cosmetics:['pc','bottle','tube','ml','g','set','pkt','box'],carwash:['job','pc','bottle','L']};
 function unitsFor(){return cfg().units}
 S.pr={};
 const price=p=>S.pr[p.id]??p.sell_price;
@@ -143,7 +143,7 @@ const CFG={
  agrovet:{cat:1,var:1,sku:1,exp:1,varph:'Pack size e.g. 1kg',units:['kg','bag','pc','L','ml','g','pkt','bottle']},
  decor:{cat:1,var:1,sku:1,exp:0,varph:'Colour / size e.g. Red, Large',units:['pc','set','pair','m','roll','box']},
  cosmetics:{cat:1,var:1,sku:1,exp:1,varph:'Shade / size e.g. Nude, 100ml',units:['pc','bottle','tube','ml','g','set','pkt','box']},
- services:{cat:1,var:1,sku:0,exp:0,varph:'Option e.g. Short hair, A4',units:['job','pc','page','kg','hr','set']}};
+ carwash:{cat:1,var:1,sku:0,exp:0,varph:'Vehicle e.g. Saloon, SUV',units:['job','pc','bottle','L']}};
 const cfg=()=>CFG[S.shop.type]||CFG.general;
 
 S.sales=[];
@@ -163,7 +163,7 @@ function payMix(){const td=today(),x={cash:0,mpesa:0,debt:0};
  const T=x.cash+x.mpesa+x.debt;if(!T)return'';const pc=k=>Math.round(x[k]/T*100);
  return`<h3>Today by payment</h3><div class="mix"><i style="width:${pc('cash')}%;background:var(--accent)"></i><i style="width:${pc('mpesa')}%;background:#8fb996"></i><i style="width:${pc('debt')}%;background:var(--rose)"></i></div><p class="lb">Cash ${kes(x.cash)} · M-Pesa ${kes(x.mpesa)} · Debt ${kes(x.debt)}</p>`}
 const saleWhen=t=>{const d=new Date(t).toLocaleDateString('en-CA',{timeZone:'Africa/Nairobi'});return(d==today()?'':dLabel(d)+' ')+hm(t)};
-function recent(){const n=S.allRecent?20:5;return S.sales.length?`<h3>Recent sales</h3>${S.sales.slice(0,n).map(s=>`<div class="row"><div>${saleWhen(s.created_at)}<small>${(s.sale_items||[]).length} item(s) · ${({cash:'💵 Cash',mpesa:'📱 M-Pesa',debt:'📒 Debt',deposit:'🧾 Deposit (collected)'})[s.method]||esc(s.method)}${s.voided?' · VOIDED':''}${s.pending?' · <span class="pend">waiting to sync</span>':''}</small></div><div class="act"><b>${s.voided?'<s>'+kes(s.total)+'</s>':kes(s.total)}</b><button class="s" onclick="showReceipt(S.sales.find(x=>x.id=='${s.id}'))">Receipt</button>${s.voided||s.pending||s.method=='deposit'||!can('void')?'':` <button class="s" onclick="voidSale('${s.id}')">Void</button>`}</div></div>`).join('')}${S.sales.length>5?`<p><button class="s" style="width:100%" onclick="S.allRecent=!S.allRecent;render()">${S.allRecent?'Show fewer':'Show all sales'}</button></p>`:''}`:''}
+function recent(){const n=S.allRecent?20:5;return S.sales.length?`<h3>Recent sales</h3>${S.sales.slice(0,n).map(s=>`<div class="row"><div>${saleWhen(s.created_at)}<small>${s.vehicle?'🚗 '+esc(s.vehicle)+' · ':''}${(s.sale_items||[]).length} item(s) · ${({cash:'💵 Cash',mpesa:'📱 M-Pesa',debt:'📒 Debt',deposit:'🧾 Deposit (collected)'})[s.method]||esc(s.method)}${s.voided?' · VOIDED':''}${s.pending?' · <span class="pend">waiting to sync</span>':''}</small></div><div class="act"><b>${s.voided?'<s>'+kes(s.total)+'</s>':kes(s.total)}</b><button class="s" onclick="showReceipt(S.sales.find(x=>x.id=='${s.id}'))">Receipt</button>${s.voided||s.pending||s.method=='deposit'||!can('void')?'':` <button class="s" onclick="voidSale('${s.id}')">Void</button>`}</div></div>`).join('')}${S.sales.length>5?`<p><button class="s" style="width:100%" onclick="S.allRecent=!S.allRecent;render()">${S.allRecent?'Show fewer':'Show all sales'}</button></p>`:''}`:''}
 
 function editProduct(id){
  const p=S.products.find(x=>x.id==id),c=cfg(),own=S.role=='owner';

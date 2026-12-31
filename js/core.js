@@ -35,7 +35,7 @@ const planName=p=>p=='trial'?'Free trial':(PLANS[p]||{name:p}).name;
 const reports=()=>S.role!='staff'&&S.shop.plan!='basic';
 // Service items (haircut, printing, car wash) have no stock: never 'running low', never in stock-takes or order lists.
 const isLow=p=>!p.is_service&&+p.stock_qty<=+p.low_stock_at;
-const svcShop=()=>S.shop&&S.shop.type=='services';
+const svcShop=()=>S.shop&&S.shop.type=='carwash';
 function pricingHTML(cur){return`<div class="plans">${Object.entries(PLANS).map(([k,p])=>`<div class="card plan${k==cur?' cur':''}${k=='standard'?' pop':''}">
  ${k=='standard'?'<em>Most popular</em>':''}<span class="pn">${p.name}</span><b>${kes(p.m)}<small>/month</small></b>
  <small>6 months ${kes(planPrice(k,6))} · 1 year ${kes(planPrice(k,12))}</small><ul>${p.f.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>`}
@@ -106,7 +106,7 @@ ${authPreview()}
 <div class="card"><span class="pn">📒 Never forget who owes you</span><small>Every debt recorded, with reminders on WhatsApp or SMS.</small></div>
 <div class="card"><span class="pn">📴 Works without internet</span><small>Keep selling when the network is down. Receipts by WhatsApp or printer.</small></div></div>
 <h3>Simple pricing</h3><p class="lb">Start with 30 days free, with all Standard features. Pay by M-Pesa. Save up to 2 months when you pay yearly.</p>${pricingHTML()}</div></details>
-<p class="lb foot">Duka ${APP_VERSION} · <a href="${LANG=="sw"?"home-sw.html":"home.html"}">What is Duka?</a> · <a href="https://wa.me/${SUPPORT_PHONE}" target="_blank" rel="noopener">WhatsApp ${PAY_TO}</a><br><span data-nt>${[["boutique","Boutiques"],["pharmacy","Pharmacies"],["agrovet","Agrovets"],["hardware","Hardware"],["decor","Home décor"],["cosmetics","Cosmetics"],["services","Salons & services"]].map(([s,n])=>`<a href="${s}${LANG=="sw"?"-sw":""}.html">${n}</a>`).join(" · ")}</span><br>By creating an account you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p></main>`;startPreview()}
+<p class="lb foot">Duka ${APP_VERSION} · <a href="${LANG=="sw"?"home-sw.html":"home.html"}">What is Duka?</a> · <a href="https://wa.me/${SUPPORT_PHONE}" target="_blank" rel="noopener">WhatsApp ${PAY_TO}</a><br><span data-nt>${[["boutique","Boutiques"],["pharmacy","Pharmacies"],["agrovet","Agrovets"],["hardware","Hardware"],["decor","Home décor"],["cosmetics","Cosmetics"],["carwash","Car wash"]].map(([s,n])=>`<a href="${s}${LANG=="sw"?"-sw":""}.html">${n}</a>`).join(" · ")}</span><br>By creating an account you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p></main>`;startPreview()}
 async function auth(m){const raw=$('#em').value.trim(),p=$('#pw').value,ph=toMsisdn(raw),e=loginId(raw);
  if(!ph&&!/^\S+@\S+\.\S+$/.test(raw))return alert('Type your phone number (like 0712 345 678) or your email');
  if(m=='up'&&p.length<8)return alert('Password must be 8 or more characters');
@@ -152,7 +152,7 @@ async function boot(){
   if(!navigator.onLine)throw new Error('offline');
   await sb.rpc('claim_invites');
   const [ad,st,mb]=await Promise.all([sb.rpc('am_i_admin'),sb.rpc('app_settings'),
-   sb.from('shop_members').select('role,shops(id,name,phone,paid_until,type,plan,parent_id,referral_code,kra_pin,pay_type,pay_number,pay_account,receipt_footer,deletion_requested_at,ui_mode,boss_whatsapp,loyalty)').eq('user_id',S.uid)]);
+   sb.from('shop_members').select('role,shops(id,name,phone,paid_until,type,plan,parent_id,referral_code,kra_pin,pay_type,pay_number,pay_account,receipt_footer,deletion_requested_at,ui_mode,boss_whatsapp,loyalty,page_slug,page_on)').eq('user_id',S.uid)]);
   if(mb.error)throw mb.error;
   S.admin=ad.data===true;S.settings=st.data||{};
   S.members=(mb.data||[]).filter(m=>m.shops).sort((a,b)=>(a.shops.parent_id?1:0)-(b.shops.parent_id?1:0)||a.shops.name.localeCompare(b.shops.name));
@@ -177,7 +177,7 @@ async function load(){const sid=S.shop.id;if(isSimple())S.per='today';
   sb.from('products').select('*').eq('shop_id',sid).eq('active',true).order('name'),
   sb.from('customer_balances').select('*').eq('shop_id',sid).order('name'),
   sb.from('daily_summary').select('*').eq('shop_id',sid).order('day',{ascending:false}).limit(7),
-  sb.from('sales').select('id,created_at,total,paid,method,mpesa_code,customer_id,voided,sale_items(id,name,qty,unit_price,unit_cost)').eq('shop_id',sid).gte('created_at',new Date(Date.now()-7*864e5).toISOString()).order('created_at',{ascending:false}).limit(300),
+  sb.from('sales').select('id,created_at,total,paid,method,mpesa_code,customer_id,voided,vehicle,sale_items(id,name,qty,unit_price,unit_cost)').eq('shop_id',sid).gte('created_at',new Date(Date.now()-7*864e5).toISOString()).order('created_at',{ascending:false}).limit(300),
   S.role=='owner'?sb.from('staff_invites').select('*').eq('shop_id',sid).order('created_at'):Promise.resolve({data:[]})]);
  const err=[p,c,d,sl,si].find(r=>r.error);if(err)throw err.error;
  S.products=(p.data||[]).map(x=>({...x,name:plainText(x.name),variant:x.variant&&plainText(x.variant),category:x.category&&plainText(x.category)}));S.customers=c.data||[];S.days=d.data||[];S.sales=sl.data||[];S.invites=si.data||[];

@@ -30,12 +30,15 @@ const rules = v.headers.map(h => [h.source.replace('/(.*)', '/'), h.source.endsW
 writeFileSync('dist/worker.js', `${imports.join('\n')}
 const F=new Map([${entries.join(',')}]);
 const R=${JSON.stringify(rules)};
-const NOT_FOUND='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found · Duka</title><style>body{margin:0;font:17px/1.5 system-ui,sans-serif;background:#1d1815;color:#f0e6d8;display:grid;place-items:center;min-height:100vh;text-align:center;padding:16px}a{color:#e2a65b}</style></head><body><main><h1>Page not found</h1><p>This page does not exist. <a href="/home.html">What is Duka?</a> · <a href="/">Open the app</a></p><p><a href="/boutique.html">Boutiques</a> · <a href="/pharmacy.html">Pharmacies</a> · <a href="/agrovet.html">Agrovets</a> · <a href="/hardware.html">Hardware</a> · <a href="/decor.html">Home décor</a> · <a href="/cosmetics.html">Cosmetics</a> · <a href="/services.html">Salons &amp; services</a></p></main></body></html>';
+const NOT_FOUND='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found · Duka</title><style>body{margin:0;font:17px/1.5 system-ui,sans-serif;background:#1d1815;color:#f0e6d8;display:grid;place-items:center;min-height:100vh;text-align:center;padding:16px}a{color:#e2a65b}</style></head><body><main><h1>Page not found</h1><p>This page does not exist. <a href="/home.html">What is Duka?</a> · <a href="/">Open the app</a></p><p><a href="/boutique.html">Boutiques</a> · <a href="/pharmacy.html">Pharmacies</a> · <a href="/agrovet.html">Agrovets</a> · <a href="/hardware.html">Hardware</a> · <a href="/decor.html">Home décor</a> · <a href="/cosmetics.html">Cosmetics</a> · <a href="/carwash.html">Car wash</a></p></main></body></html>';
 export default{async fetch(req){
   const url=new URL(req.url);
   // Always the secure address without www: http://, www. → https://dukaapp.co.ke (one 301, kept by browsers and Google).
   if(url.protocol==='http:'||url.hostname.startsWith('www.')){url.protocol='https:';if(url.hostname.startsWith('www.'))url.hostname=url.hostname.slice(4);return Response.redirect(url.toString(),301)}
+  const MOVED={'/services.html':'/carwash.html','/services-sw.html':'/carwash-sw.html'};if(MOVED[url.pathname]){url.pathname=MOVED[url.pathname];return Response.redirect(url.toString(),301)}
   let p;try{p=decodeURIComponent(url.pathname)}catch{p=url.pathname}
+  // Shop pages: /s/<name> is one page that loads that shop's products.
+  if(p.startsWith('/s/')&&/^[a-z0-9-]{3,40}$/i.test(p.slice(3).replace(/[/]$/,'')))p='/shop.html';
   if(p.endsWith('/'))p+='index.html';
   if(!F.has(p)&&F.has(p+'.html'))p+='.html';
   const e=F.get(p);

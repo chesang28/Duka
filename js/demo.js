@@ -43,11 +43,12 @@ const DEMO_SETS = {
     ['Foundation', 'Shade 3', 'bottle', 600, 1100, 12, 'Make-up', 400], ['Mascara', 'Black', 'pc', 300, 600, 15, 'Make-up', 25], ['Eyelashes', '', 'pkt', 120, 300, 40, 'Make-up'],
     ['Nail polish', 'Pink', 'bottle', 100, 250, 30, 'Nails', 500], ['Hair oil', '200ml', 'bottle', 180, 320, 25, 'Hair', 600], ['Relaxer', '', 'pc', 350, 550, 15, 'Hair', 400],
     ['Braids', 'Black, 1B', 'pkt', 180, 350, 50, 'Hair'], ['Perfume', '100ml', 'bottle', 900, 1800, 10, 'Fragrance', 900], ['Roll-on deodorant', '', 'pc', 150, 280, 30, 'Fragrance', 600], ['Shower gel', '500ml', 'bottle', 300, 500, 20, 'Bath', 600]] },
-  services: { name: 'Smart Cuts Salon & Barber', footer: 'Karibu tena! Book on WhatsApp.', workers: [['Brian', 40], ['Faith', 45], ['Kevo', 35]], p: [
-    ['Haircut (men)', '', 'job', 0, 200, 0, 'Barber', 0, 1], ['Kids haircut', '', 'job', 0, 150, 0, 'Barber', 0, 1], ['Shave', '', 'job', 0, 100, 0, 'Barber', 0, 1], ['Beard trim', '', 'job', 0, 100, 0, 'Barber', 0, 1],
-    ['Hair dye', '', 'job', 0, 500, 0, 'Barber', 0, 1], ['Braiding', 'Medium', 'job', 0, 1500, 0, 'Salon', 0, 1], ['Cornrows', '', 'job', 0, 500, 0, 'Salon', 0, 1], ['Wash and blow-dry', '', 'job', 0, 400, 0, 'Salon', 0, 1],
-    ['Relaxer application', '', 'job', 0, 600, 0, 'Salon', 0, 1], ['Weave fixing', '', 'job', 0, 800, 0, 'Salon', 0, 1], ['Manicure', '', 'job', 0, 400, 0, 'Nails', 0, 1], ['Pedicure', '', 'job', 0, 600, 0, 'Nails', 0, 1],
-    ['Hair oil', '200ml', 'bottle', 180, 320, 20, 'Products'], ['Hair food', '', 'pc', 120, 220, 15, 'Products'], ['Braids', 'Black, 1B', 'pkt', 180, 350, 30, 'Products']] },
+  carwash: { name: 'Sparkle Car Wash', footer: 'Asante! Come again for a shine.', workers: [['Otieno', 40], ['Kiptoo', 40], ['Musa', 35]], p: [
+    ['Car wash', 'Saloon', 'job', 0, 300, 0, 'Wash', 0, 1], ['Car wash', 'SUV', 'job', 0, 400, 0, 'Wash', 0, 1], ['Car wash', 'Pick-up / van', 'job', 0, 450, 0, 'Wash', 0, 1],
+    ['Matatu wash', '', 'job', 0, 600, 0, 'Wash', 0, 1], ['Motorbike wash', '', 'job', 0, 100, 0, 'Wash', 0, 1], ['Body wash only', '', 'job', 0, 200, 0, 'Wash', 0, 1],
+    ['Interior vacuum', '', 'job', 0, 250, 0, 'Interior', 0, 1], ['Seat shampoo', '', 'job', 0, 1500, 0, 'Interior', 0, 1], ['Engine wash', '', 'job', 0, 500, 0, 'Extras', 0, 1],
+    ['Wax and polish', '', 'job', 0, 800, 0, 'Extras', 0, 1], ['Tyre shine', '', 'job', 0, 100, 0, 'Extras', 0, 1],
+    ['Air freshener', '', 'pc', 120, 250, 30, 'Products'], ['Car shampoo', '1L', 'bottle', 350, 550, 12, 'Products'], ['Wiper blades', 'Pair', 'pair', 600, 1000, 8, 'Products']] },
 };
 const DEMO_TYPES = ['general', ...Object.keys(DEMO_SETS)];
 function demoData() {
@@ -83,8 +84,9 @@ function demoData() {
         total += q2 * p.sell_price; if (!p.is_service) p.stock_qty = Math.max(0, p.stock_qty - qty);
       }
       const r = rnd(), method = r < 0.55 ? 'cash' : r < 0.88 ? 'mpesa' : 'debt';
+      const vehicle = S.demoType == 'carwash' ? 'K' + 'ABCDE'[Math.floor(rnd() * 5)] + 'ABCDEFGHJKLMNPRSTUVWXYZ'[Math.floor(rnd() * 23)] + ' ' + (100 + Math.floor(rnd() * 900)) + 'ABCDEFGHJK'[Math.floor(rnd() * 10)] : null;
       const cust = method == 'debt' ? pick(customers) : null;
-      sales.push({ id, shop_id: sid, customer_id: cust ? cust.id : null, total, paid: method == 'debt' ? 0 : total, method, mpesa_code: method == 'mpesa' ? 'S' + Math.random().toString(36).slice(2, 11).toUpperCase() : null, created_by: 'demo', created_at: at, voided: false });
+      sales.push({ id, shop_id: sid, vehicle, customer_id: cust ? cust.id : null, total, paid: method == 'debt' ? 0 : total, method, mpesa_code: method == 'mpesa' ? 'S' + Math.random().toString(36).slice(2, 11).toUpperCase() : null, created_by: 'demo', created_at: at, voided: false });
       sale_items.push(...its);
     }
     if (d % 3 === 0) expenses.push({ id: uid(), shop_id: sid, category: 'Transport', label: 'Boda to wholesaler', amount: 200, paid_from: 'cash', spent_on: nbDate(ago(d)), created_at: ago(d) });

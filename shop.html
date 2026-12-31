@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d1815">
+<title>Shop · Duka</title>
+<meta name="description" content="Products and prices. Order on WhatsApp.">
+<link rel="icon" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<style>
+:root{color-scheme:dark;--bg:#1d1815;--card:#2a2320;--line:#3d3430;--tx:#f0e6d8;--mut:#a89684;--accent:#e2a65b;--on:#2a1d0e;--low:#d9786a}
+@media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#efe5d6;--card:#fbf5ea;--line:#dccfba;--tx:#3a2e27;--mut:#8a7866;--accent:#b9702f;--on:#fff8ee;--low:#c0604f}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--tx);padding-bottom:96px}
+.w{max-width:960px;margin:auto;padding:0 16px}
+header{padding:22px 0 10px}header h1{margin:0;font-size:26px;line-height:1.15}header small{color:var(--mut)}
+.tools{position:sticky;top:0;z-index:3;background:var(--bg);padding:10px 0;display:flex;flex-direction:column;gap:8px}
+input[type=search]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--tx);font:inherit}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;padding:7px 12px;border-radius:20px;border:1px solid var(--line);background:none;color:var(--tx);font:inherit;font-size:14px;cursor:pointer}
+.chips button.on{border-color:var(--accent);color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:6px}
+.p{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:4px;position:relative}
+.p.in{border-color:var(--accent)}.p.out{opacity:.55}
+.pic{height:110px;border-radius:10px;display:grid;place-items:center;font-size:52px;background:color-mix(in srgb,var(--line) 35%,transparent);overflow:hidden}
+.pic img{width:100%;height:100%;object-fit:cover}
+.nm{font-weight:600;font-size:15px}.vr{color:var(--mut);font-size:13px}.pr{font-weight:700}.pr small{color:var(--mut);font-weight:400}
+.add{margin-top:auto;padding:9px;border-radius:10px;border:1px solid var(--accent);background:none;color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
+.qty{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.qty button{width:40px;height:38px;border-radius:10px;border:1px solid var(--accent);background:none;color:var(--accent);font-size:20px;cursor:pointer}.qty b{font-size:17px}
+.sold{font-size:13px;color:var(--low);margin-top:auto}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+.bar a{display:flex;justify-content:space-between;align-items:center;max-width:928px;margin:auto;padding:15px 18px;border-radius:14px;background:#25d366;color:#08311a;font-weight:700;text-decoration:none}
+.msg{text-align:center;color:var(--mut);padding:60px 16px}.msg b{display:block;color:var(--tx);font-size:20px;margin-bottom:6px}
+.pay{margin:10px 0 0;color:var(--mut);font-size:14px}
+footer{color:var(--mut);font-size:13px;text-align:center;padding:30px 16px}footer a{color:var(--accent)}
+.lang{float:right;padding:6px 10px;border-radius:16px;border:1px solid var(--line);background:none;color:var(--mut);font:inherit;font-size:13px;cursor:pointer}
+</style></head><body>
+<div class="w" id="app"><div class="msg">Loading… · Inapakia…</div></div>
+<div class="bar" id="bar" hidden></div>
+<footer><a href="/home.html" id="mk">Make your own free shop page with Duka</a></footer>
+<script>
+// Minimal state for the shared picture code (js/wow.js reads S.shop.type).
+var S = { shop: { type: 'general' } };
+</script>
+<script src="/js/wow.js"></script>
+<script>
+// Duka · public shop page: dukaapp.co.ke/s/<name>. Products, photos and prices from public.shop_page (no buying prices,
+// no stock numbers). Customers tap to build a list and send the order to the shop on WhatsApp. Nothing is saved.
+const SB = 'https://jglyafgrpnfkqhqhrxnb.supabase.co', KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpnbHlhZmdycG5ma3FocWhyeG5iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1ODkyNTMsImV4cCI6MjExMjE2NTI1M30.Gl3v65cSEUKXHIJ7DQLfGNBlEujU1ckcAU5LWUuF0z0';
+const slug = (location.pathname.match(/^\/s\/([a-z0-9-]+)/i) || [])[1] || new URLSearchParams(location.search).get('s') || '';
+let SW = (navigator.language || '').toLowerCase().startsWith('sw'); try { const l = localStorage.getItem('lang'); if (l) SW = l == 'sw'; } catch (e) { /* ignore */ }
+const T = (en, sw) => (SW ? sw : en);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const kes = (n) => 'KES ' + (+n || 0).toLocaleString('en-KE', { maximumFractionDigits: 2 });
+let D = null, cart = {}, q = '', cat = '';
+const key = (p) => p.name + '|' + (p.variant || '');
+const photo = (p) => (p.photo ? `${SB}/storage/v1/object/public/product-photos/${p.photo}` : '');
+async function start() {
+  if (!slug) return show(T('No shop here', 'Hakuna duka hapa'), T('Check the link and try again.', 'Angalia kiungo ujaribu tena.'));
+  try {
+    const r = await fetch(`${SB}/rest/v1/rpc/shop_page`, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_slug: slug }) });
+    D = await r.json();
+  } catch (e) { return show(T('No internet', 'Hakuna intaneti'), T('Connect and refresh the page.', 'Unganisha kisha upakie upya.')); }
+  if (!D || !D.name) return show(T('This shop page is not open', 'Ukurasa huu haujafunguliwa'), T('The shop may have turned it off. Ask them for their new link.', 'Huenda duka limeufunga. Waulize kiungo kipya.'));
+  S.shop.type = D.type || 'general';
+  document.title = `${D.name} · ${T('Prices', 'Bei')} · Duka`;
+  const m = document.querySelector('meta[name=description]'); if (m) m.content = `${D.name}: ${D.products.length} ${T('products with prices. Order on WhatsApp.', 'bidhaa na bei. Agiza kwa WhatsApp.')}`;
+  render();
+}
+function show(t, s) { document.getElementById('app').innerHTML = `<div class="msg"><b>${esc(t)}</b>${esc(s)}</div>`; }
+function render() {
+  const P = D.products.map((p) => ({ ...p, name: plainText(p.name), variant: p.variant && plainText(p.variant), category: p.category && plainText(p.category) }));
+  const cats = [...new Set(P.map((p) => p.category).filter(Boolean))];
+  const L = P.filter((p) => (!cat || p.category == cat) && (!q || matches([p.name, p.variant, p.category].join(' '), q)));
+  const pay = D.pay ? (D.pay.type == 'till' ? `M-Pesa Till ${D.pay.number}` : D.pay.type == 'paybill' ? `M-Pesa Paybill ${D.pay.number}${D.pay.account ? ', Acc ' + D.pay.account : ''}` : `M-Pesa ${D.pay.number}`) : '';
+  document.getElementById('app').innerHTML = `<header><button class="lang" onclick="switchLang()">${SW ? 'English' : 'Kiswahili'}</button><h1>${esc(D.name)}</h1>
+   <small>${P.length} ${T('products · tap to choose, then order on WhatsApp', 'bidhaa · gusa kuchagua, kisha agiza WhatsApp')}</small>${pay ? `<p class="pay">💳 ${esc(pay)}</p>` : ''}</header>
+   <div class="tools"><input type="search" placeholder="${T('Search', 'Tafuta')}" value="${esc(q)}" oninput="q=this.value;grid()">${cats.length > 1 ? `<div class="chips"><button class="${cat ? '' : 'on'}" onclick="cat='';render()">${T('All', 'Zote')}</button>${cats.map((c) => `<button class="${cat == c ? 'on' : ''}" onclick='cat=${esc(JSON.stringify(c))};render()'>${esc(c)}</button>`).join('')}</div>` : ''}</div>
+   <div class="grid" id="g"></div>`;
+  window._P = P; grid();
+}
+function grid() {
+  const L = window._P.filter((p) => (!cat || p.category == cat) && (!q || matches([p.name, p.variant, p.category].join(' '), q)));
+  document.getElementById('g').innerHTML = L.length ? L.map((p) => { const k = key(p), n = cart[k] || 0, i = window._P.indexOf(p);
+    return `<div class="p${n ? ' in' : ''}${p.available ? '' : ' out'}"><div class="pic">${photo(p) ? `<img src="${esc(photo(p))}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${pEmo(p)}'))">` : pEmo(p)}</div>
+    <div class="nm">${esc(p.name)}</div>${p.variant ? `<div class="vr">${esc(p.variant)}</div>` : ''}<div class="pr">${kes(p.price)}<small>/${esc(p.unit)}</small></div>
+    ${!p.available ? `<div class="sold">${T('Sold out', 'Imeisha')}</div>` : n ? `<div class="qty"><button onclick="chg(${i},-1)">−</button><b>${n}</b><button onclick="chg(${i},1)">+</button></div>` : `<button class="add" onclick="chg(${i},1)">${T('Add', 'Ongeza')}</button>`}</div>`; }).join('')
+    : `<div class="msg">${T('Nothing matches.', 'Hakuna kinacholingana.')}</div>`;
+  bar();
+}
+function chg(i, d) { const p = window._P[i], k = key(p); cart[k] = Math.max(0, (cart[k] || 0) + d); if (!cart[k]) delete cart[k]; grid(); }
+function bar() {
+  const el = document.getElementById('bar'), items = window._P.filter((p) => cart[key(p)]);
+  if (!items.length || !D.whatsapp) { el.hidden = true; return; }
+  const tot = items.reduce((a, p) => a + cart[key(p)] * p.price, 0), n = items.reduce((a, p) => a + cart[key(p)], 0);
+  const lines = items.map((p) => `• ${cart[key(p)]} × ${p.name}${p.variant ? ' (' + p.variant + ')' : ''} @ ${kes(p.price)} = ${kes(cart[key(p)] * p.price)}`);
+  const msg = [T(`Hello ${D.name}, I would like to order:`, `Habari ${D.name}, ningependa kuagiza:`), '', ...lines, '', `${T('Total', 'Jumla')}: ${kes(tot)}`, '', T('Name: ', 'Jina: '), T('Pick up or delivery (where?): ', 'Nitachukua au niletewe (wapi?): ')].join('\n');
+  el.hidden = false;
+  el.innerHTML = `<a href="https://wa.me/${esc(D.whatsapp)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><span>💬 ${T('Order on WhatsApp', 'Agiza kwa WhatsApp')}</span><span>${n} · ${kes(tot)}</span></a>`;
+}
+function switchLang() { SW = !SW; try { localStorage.setItem('lang', SW ? 'sw' : 'en'); } catch (e) { /* ignore */ } document.getElementById('mk').textContent = T('Make your own free shop page with Duka', 'Tengeneza ukurasa wako wa duka bure na Duka'); render(); }
+document.getElementById('mk').textContent = T('Make your own free shop page with Duka', 'Tengeneza ukurasa wako wa duka bure na Duka');
+start();
+</script>
+</body></html>

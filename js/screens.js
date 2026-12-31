@@ -58,7 +58,7 @@ function cartView(){const e=Object.entries(S.cart);if(!e.length){S.disc=null;ret
   :can('discount')?`<button class="s discb" onclick="setDiscount()">🏷 Give a discount</button>`:''}
  <div class="m">${['cash','mpesa',...(can('credit')?['debt']:[]),'deposit'].map(m=>`<button class="${S.method==m?'on':''}" onclick="S.method='${m}';cartChanged()">${{cash:'💵',mpesa:'📱',debt:'📒',deposit:'🧾'}[m]} ${m=='mpesa'?'M-Pesa':m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</div>
  ${S.method=='debt'||S.method=='deposit'?`<select onchange="if(this.value=='__new'){this.value='';customerForm(null,id=>{S.cust=id;render()})}else{S.cust=this.value;cartChanged()}"><option value="">Choose customer</option><option value="__new">+ New customer</option>${activeCustomers().map(c=>`<option value="${c.customer_id}" ${S.cust==c.customer_id?'selected':''}>${esc(c.name)}${+c.balance>0?' · owes '+kes(c.balance):''}</option>`).join('')}</select>${S.method=='debt'?custLine():depositBox()}`:''}
- ${workerPick()}${cartPoints()}
+ ${svcShop()?`<input id="plate" maxlength="20" autocapitalize="characters" placeholder="🚗 Number plate, e.g. KDA 123A (optional)" value="${esc(S.plate||'')}" oninput="S.plate=this.value">`:''}${workerPick()}${cartPoints()}
  ${S.method=='cash'?`<div class="g"><input id="given" type="number" inputmode="numeric" placeholder="Customer gave (optional)" value="${S.given||''}" oninput="S.given=this.value;$('#chg').innerHTML=changeText()"><div class="card" id="chg" style="padding:10px 12px">${changeText()}</div></div>`:''}
  <button class="p sellbtn" style="width:100%" onclick="checkout()">${S.method=='deposit'?'🧾 Keep aside':'Sell'} · ${kes(t)}</button><div class="cspace"></div>`}
 function changeText(){const g=+S.given,t=total();if(!g)return'<small>Change</small>';
@@ -98,7 +98,7 @@ async function checkout(){if(S.method=='deposit')return depositCheckout();
  if(S.method=='mpesa')code=(prompt('M-Pesa code (optional)')||'').toUpperCase()||null;
  const sid=crypto.randomUUID();
  const pu=S.cust&&loyaltyOn()&&ptsAmt()>0?S.ptsUse:0,pa=pu?ptsAmt():0;
- const sale={id:sid,shop_id:S.shop.id,customer_id:S.method=='debt'||(loyaltyOn()&&S.cust)?S.cust||null:null,total:t,paid,method:S.method,mpesa_code:code,created_by:S.uid,created_at:new Date().toISOString(),...(pu?{points_used:pu}:{})};
+ const sale={id:sid,shop_id:S.shop.id,customer_id:S.method=='debt'||(loyaltyOn()&&S.cust)?S.cust||null:null,total:t,paid,method:S.method,mpesa_code:code,created_by:S.uid,created_at:new Date().toISOString(),...(pu?{points_used:pu}:{}),...(svcShop()&&(S.plate||'').trim()?{vehicle:S.plate.trim().toUpperCase().replace(/\s+/g,' ').slice(0,20)}:{})};
  const rows=items.map(({p,q})=>({id:crypto.randomUUID(),sale_id:sid,shop_id:S.shop.id,product_id:p.id,name:p.name+(p.variant?' · '+p.variant:''),qty:q,unit_price:price(p),unit_cost:p.buy_price,...(S.worker?{worker_id:S.worker}:{})}));
  const dsc=discAmt();if(dsc>0)rows.push({id:crypto.randomUUID(),sale_id:sid,shop_id:S.shop.id,product_id:null,name:'Discount'+(S.disc.p!=null?' '+fq(S.disc.p)+'%':''),qty:1,unit_price:-dsc,unit_cost:0});
  if(pa>0)rows.push({id:crypto.randomUUID(),sale_id:sid,shop_id:S.shop.id,product_id:null,name:`Points (${pu})`,qty:1,unit_price:-pa,unit_cost:0});
@@ -106,7 +106,7 @@ async function checkout(){if(S.method=='deposit')return depositCheckout();
  try{if(!navigator.onLine)throw new Error('offline');await pushSale(x)}
  catch(e){if(!isNet(e))return alert(e.message||e);setQueue([...queue(),x]);queued=true;S.offline=!navigator.onLine}
  const earnedFor=sale.customer_id&&loyaltyOn()?sale.customer_id:null;
- S.cart={};S.pr={};S.disc=null;S.cust='';S.q='';S.given='';S.ptsUse=0;S.worker='';
+ S.cart={};S.pr={};S.disc=null;S.cust='';S.q='';S.given='';S.ptsUse=0;S.worker='';S.plate='';
  if(earnedFor&&queued){S.pts=S.pts||{};S.pts[earnedFor]=ptsOf(earnedFor)-pu+Math.floor(t/S.shop.loyalty.per)}
  if(queued){items.forEach(({p,q})=>{if(!p.is_service)p.stock_qty=+p.stock_qty-q});S.sales.unshift({...sale,voided:false,sale_items:rows,pending:true});saveCache()}
  else{try{await load();saveCache()}catch(e){}}
@@ -118,7 +118,7 @@ function receiptLines(s){const c=s.customer_id&&S.customers.find(x=>x.customer_i
 function receiptText(s){const r=receiptLines(s),L=[S.shop.name,S.shop.kra_pin?'KRA PIN: '+S.shop.kra_pin:'',r.when+' · Receipt '+r.no,'----'];
  r.items.forEach(i=>L.push(+i.unit_price<0?`${i.name}: -${kes(-i.qty*i.unit_price)}`:`${i.name} x${+i.qty} @ ${kes(i.unit_price)} = ${kes(i.qty*i.unit_price)}`));
  L.push('----','TOTAL: '+kes(s.total),'Paid: '+kes(s.paid)+' ('+(s.method=='mpesa'?'M-Pesa':s.method=='deposit'?'deposit, paid over time':s.method)+')');
- if(+s.total>+s.paid)L.push('Balance: '+kes(s.total-s.paid));if(s.mpesa_code)L.push('M-Pesa: '+s.mpesa_code);if(s.voided)L.push('*** VOIDED ***');
+ if(+s.total>+s.paid)L.push('Balance: '+kes(s.total-s.paid));if(s.mpesa_code)L.push('M-Pesa: '+s.mpesa_code);if(s.vehicle)L.push('Vehicle: '+s.vehicle);if(s.voided)L.push('*** VOIDED ***');
  if(s.customer_id&&loyaltyOn()&&!s.pending)L.push('Points balance: '+ptsOf(s.customer_id));
  if(payLine())L.push('',payLine());L.push('',footer());return L.filter((x,i)=>x!==''||i>3).join('\n')}
 function showReceipt(s){const r=receiptLines(s),ph=r.c&&r.c.phone?(r.c.phone.replace(/\D/g,'').replace(/^0/,'254')):'';
@@ -128,7 +128,7 @@ function showReceipt(s){const r=receiptLines(s),ph=r.c&&r.c.phone?(r.c.phone.rep
  <div class="c">${esc(r.when)} · No. ${esc(r.no)}</div><hr>
  ${r.items.map(i=>+i.unit_price<0?`<div class="l"><span>${esc(i.name)}</span><span>−${kes(-i.qty*i.unit_price)}</span></div>`:`<div>${esc(i.name)}</div><div class="l"><span>${+i.qty} × ${kes(i.unit_price)}</span><span>${kes(i.qty*i.unit_price)}</span></div>`).join('')}<hr>
  <div class="l t"><span>TOTAL</span><span>${kes(s.total)}</span></div><div class="l"><span>Paid (${s.method=='mpesa'?'M-Pesa':s.method=='deposit'?'deposit, paid over time':esc(s.method)})</span><span>${kes(s.paid)}</span></div>
- ${+s.total>+s.paid?`<div class="l"><span>Balance</span><span>${kes(s.total-s.paid)}</span></div>`:''}${s.mpesa_code?`<div class="l"><span>M-Pesa code</span><span>${esc(s.mpesa_code)}</span></div>`:''}
+ ${+s.total>+s.paid?`<div class="l"><span>Balance</span><span>${kes(s.total-s.paid)}</span></div>`:''}${s.mpesa_code?`<div class="l"><span>M-Pesa code</span><span>${esc(s.mpesa_code)}</span></div>`:''}${s.vehicle?`<div class="l"><span>Vehicle</span><span>${esc(s.vehicle)}</span></div>`:''}
  ${r.c?`<div class="l"><span>Customer</span><span>${esc(r.c.name)}</span></div>`:''}${r.c&&loyaltyOn()&&!s.pending?`<div class="l"><span>⭐ Points balance</span><span>${ptsOf(r.c.customer_id)}</span></div>`:''}${s.voided?'<div class="c t">*** VOIDED ***</div>':''}<hr>${payLine()?`<div class="c">${esc(payLine())}</div>`:''}<div class="c">${esc(footer())}</div></div>
  <div class="m"><button onclick="window.print()">🖨 Print</button><a style="flex:1" href="https://wa.me/${ph}?text=${encodeURIComponent(receiptText(s))}" target="_blank" rel="noopener"><button style="width:100%">WhatsApp</button></a><button class="p" onclick="closeEdit()">Close</button></div></div></div>`)}
 async function sendSms(id,btn){if(S.shop.plan!='premium'){alert('SMS reminders are part of the Premium plan.');return showPlans()}

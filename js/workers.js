@@ -1,4 +1,4 @@
-// Duka · Workers and commission (barbers, stylists, attendants). Workers need no login: the person at the counter
+// Duka · Workers and commission (car wash attendants and similar). Workers need no login: the person at the counter
 // picks "Done by" on each sale. The database works out each job's commission from the worker's rate (duka_27).
 // Plain browser script: loaded in order by index.html and shares the page's global scope.
 const activeWorkers = () => (S.workers || []).filter((w) => w.active !== false).sort((a, b) => a.name.localeCompare(b.name));
@@ -39,12 +39,12 @@ function workersPage() {
   <div class="chips">${chips}</div>
   ${W.length ? `<div class="card"><small>To pay for ${per == 'today' ? 'today' : per == 'week' ? 'this week' : 'this month'}</small><b>${kes(r2(tot))}</b></div>${rows}
   <div class="m"><button onclick="workerForm()">+ Add worker</button><button class="p" onclick="shareEarnings()">Send on WhatsApp</button></div>`
-    : `<div class="card"><span class="pn">Add your barbers, stylists or attendants</span><small>They do not need a phone or login. Set each one's commission, for example 40% of every job.</small><p><button class="p" onclick="workerForm()">+ Add worker</button></p></div>`}`;
+    : `<div class="card"><span class="pn">Add your washers or attendants</span><small>They do not need a phone or login. Set each one's commission, for example 40% of every job.</small><p><button class="p" onclick="workerForm()">+ Add worker</button></p></div>`}`;
 }
 function workerForm(id) {
   const w = id ? (S.workers || []).find((x) => x.id == id) : null; closeEdit();
   document.body.insertAdjacentHTML('beforeend', `<div class="modal" onclick="if(event.target==this)closeEdit()"><div class="sheet"><h3>${w ? 'Edit worker' : 'Add worker'}</h3>
-  <input id="wn" maxlength="80" placeholder="Name e.g. Brian" value="${esc(w ? w.name : '')}"><input id="wp" type="tel" maxlength="30" placeholder="Phone (optional)" value="${esc(w && w.phone || '')}">
+  <input id="wn" maxlength="80" placeholder="Name e.g. Otieno" value="${esc(w ? w.name : '')}"><input id="wp" type="tel" maxlength="30" placeholder="Phone (optional)" value="${esc(w && w.phone || '')}">
   <label class="lb">Commission: % of every job they do</label><input id="wc" type="number" inputmode="decimal" min="0" max="100" step="any" value="${w ? +w.commission_pct : 40}">
   ${w ? `<label class="row" style="cursor:pointer"><span>Still working here</span><input id="wa" type="checkbox" style="width:22px;height:22px;margin:0" ${w.active !== false ? 'checked' : ''}></label>` : ''}
   <div class="m"><button onclick="closeEdit()">Cancel</button><button class="p" onclick="saveWorker(${w ? `'${w.id}'` : 'null'},this)">Save</button></div></div></div>`);

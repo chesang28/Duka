@@ -1947,3 +1947,40 @@ begin
   end if;
   return new;
 end $$;
+
+-- ===== duka_29: car wash type (salons and barbers move to Pambo) and online shop pages =====
+-- 'services' is renamed 'carwash' in create_shop / admin_set_shop_type (no shop used 'services').
+do $$
+declare f text; def text; n text;
+begin
+  foreach f in array array['public.create_shop(text,text,text,text,uuid)','public.admin_set_shop_type(uuid,text)'] loop
+    def := pg_get_functiondef(f::regprocedure);
+    n := replace(def, '''cosmetics'',''services'',''other'')', '''cosmetics'',''carwash'',''other'')');
+    if n <> def then execute n; end if;
+  end loop;
+end $$;
+alter table public.sales add column if not exists vehicle text constraint sales_vehicle_len check (vehicle is null or length(vehicle) <= 20);
+-- Online shop page: dukaapp.co.ke/s/<page_slug>, only when the owner turns it on (owner-only via the shops update policy).
+alter table public.shops add column if not exists page_slug text
+  constraint shops_page_slug_format check (page_slug is null or (page_slug ~ '^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$'
+    and page_slug not in ('admin','api','app','demo','duka','help','login','s','shop','shops','signup','support','www')));
+create unique index if not exists shops_page_slug_key on public.shops (page_slug) where page_slug is not null;
+alter table public.shops add column if not exists page_on boolean not null default false;
+grant update (page_slug, page_on) on public.shops to authenticated;
+-- Public and read-only: name, type, WhatsApp, M-Pesa details and products with a selling price. Never buying prices,
+-- stock numbers or anything about customers. Expired shops show nothing.
+create or replace function public.shop_page(p_slug text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'name', s.name, 'type', s.type,
+    'whatsapp', coalesce(s.boss_whatsapp, case when regexp_replace(coalesce(s.phone,''), '\D', '', 'g') ~ '^(254|0)?[17][0-9]{8}$'
+      then '254' || right(regexp_replace(s.phone, '\D', '', 'g'), 9) end),
+    'pay', case when s.pay_type is not null then jsonb_build_object('type', s.pay_type, 'number', s.pay_number, 'account', s.pay_account) end,
+    'products', coalesce((select jsonb_agg(jsonb_build_object('name', p.name, 'variant', p.variant, 'category', p.category, 'unit', p.unit,
+        'price', p.sell_price, 'photo', p.photo, 'service', p.is_service, 'available', p.is_service or p.stock_qty > 0) order by p.category nulls last, p.name)
+      from public.products p where p.shop_id = s.id and p.active and p.sell_price > 0), '[]'::jsonb))
+  from public.shops s
+  where s.page_on and s.page_slug = lower(p_slug) and (s.paid_until is null or s.paid_until >= current_date);
+$$;
+revoke all on function public.shop_page(text) from public;
+grant execute on function public.shop_page(text) to anon, authenticated;
