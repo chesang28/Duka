@@ -17,7 +17,7 @@ const VIEWS={
   const expiry=cfg().exp&&S.products.some(p=>p.expiry)?S.products.filter(p=>p.expiry&&p.expiry<=soon(30)).sort((a,b)=>a.expiry<b.expiry?-1:1).map(p=>`<div class="row">${pn(p)}<span class="ex">${p.expiry<=today()?'EXPIRED ':''}${p.expiry}</span></div>`).join('')||'<p>Nothing expiring soon.</p>':'';
   const upsell=own?`<div class="card"><span class="pn">See your profit, stock value and best sellers</span><small>Included in Standard and Premium.</small><p><button class="s" onclick="showPlans()">Upgrade</button></p></div>`:'';
   return`${S.members&&S.members.length>1?shopSwitcher():''}<div class="hero"><small>${new Date().toLocaleDateString('en-KE',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Nairobi'})}</small><h2>Habari, ${esc(S.shop.name)} 👋</h2></div>
-  ${planEndCard()}${onboardingCard()}${remindCard(true)}${lowCard()}${simple?'':periodPicker()}${R?moneyHero(R,S.repPrev):''}
+  ${planEndCard()}${onboardingCard()}${voidedCard()}${remindCard(true)}${lowCard()}${simple?'':periodPicker()}${R?moneyHero(R,S.repPrev):''}
   <div class="qa"><button onclick="go('sell')"><i>🛒</i><span>New sale</span></button><button onclick="go('debts')"><i>📒</i><span>Debts</span></button>${own?`<button onclick="go('stock')"><i>📦</i><span>Stock</span></button>`:''}${!simple&&can('expenses')?'<button onclick="expenseForm()"><i>➕</i><span>+ Expense</span></button>':''}<button onclick="shareSummary()"><i>📤</i><span>${toBoss()?'Send to boss':"Send today's summary"}</span></button></div>
   ${R?bestSeller(R)+(simple?simpleCards(R):reportCards(R,S.repPrev)):'<p class="lb">Loading…</p>'}${isTodayRange()?savedCard():''}
   ${simple&&S.role!='staff'?'':sec('cash','💰 Cash and expenses',(R&&isTodayRange()?cashCheckCard(R):'')+expenseList())}

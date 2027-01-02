@@ -18,6 +18,7 @@ function morePages() {
   if (own) P.push({ k: 'shop', i: '🏪', t: 'Shop details', s: payLine() || 'Name, phone and receipts', b: shopDetails });
   if (own) P.push({ k: 'team', i: '👥', t: simple ? 'Staff' : 'Staff and cash counts', s: n ? `${n} staff` : 'Add your helpers', b: () => staffView() + (simple ? '' : cashCountHistory()) });
   if (own && (svcShop() || (S.workers || []).length)) P.push({ k: 'workers', i: '✂️', t: 'Workers and pay', s: (S.workers || []).length ? `${activeWorkers().length} worker(s)` : 'Commission for attendants', f: 'workersOpen()', b: workersPage });
+  if (own) P.push({ k: 'alerts', i: '🔔', t: 'Cancel alerts', s: alertsLine(), f: 'alertsForm()' });
   if (main) P.push({ k: 'page', i: '🛍️', t: 'Online shop page', s: pageLine(), f: 'pageForm()' });
   if (own) P.push({ k: 'loyalty', i: '⭐', t: 'Loyalty points', s: loyaltyLine(), f: 'loyaltyForm()' });
   if (own) P.push({ k: 'data', i: '📤', t: 'Download your data', s: 'Sales, stock, customers', b: exportButtons });

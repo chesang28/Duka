@@ -2015,3 +2015,79 @@ begin
 end $$;
 revoke all on function public.admin_shop_activity() from public, anon;
 grant execute on function public.admin_shop_activity() to authenticated;
+
+-- ===== duka_31: cancelled-sale alerts (push notifications to owners) =====
+-- pg_net; private.push_keys (VAPID keys, made by the push-void function, server-only); public.push_subscriptions
+-- (each person manages their own phones); sales.void_alerted; service_role-only helpers push_keys_get/_save,
+-- void_alert_targets (a non-owner voided it within 10 minutes, alert once), push_forget; push_public_key for phones;
+-- trigger trg_sale_voided_alert posts {sale_id} to the push-void function. Applied live as duka_31 + duka_31b.
+create extension if not exists pg_net;
+create table if not exists private.push_keys (id int primary key default 1 check (id = 1), exported jsonb not null, public_key text not null, created_at timestamptz not null default now());
+alter table private.push_keys enable row level security;
+revoke all on private.push_keys from public, anon, authenticated;
+create table if not exists public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  endpoint text not null unique check (endpoint ~ '^https://' and length(endpoint) <= 1000),
+  p256dh text not null check (length(p256dh) <= 200),
+  auth text not null check (length(auth) <= 100),
+  created_at timestamptz not null default now()
+);
+alter table public.push_subscriptions enable row level security;
+create policy "own push read" on public.push_subscriptions for select using (user_id = auth.uid());
+create policy "own push add" on public.push_subscriptions for insert with check (user_id = auth.uid());
+create policy "own push remove" on public.push_subscriptions for delete using (user_id = auth.uid());
+grant select, insert, delete on public.push_subscriptions to authenticated;
+alter table public.sales add column if not exists void_alerted boolean not null default false;
+create or replace function public.push_keys_get() returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('exported', exported, 'public_key', public_key) from private.push_keys where id = 1; $$;
+create or replace function public.push_keys_save(p_exported jsonb, p_public text) returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  insert into private.push_keys (id, exported, public_key) values (1, p_exported, p_public) on conflict (id) do nothing;
+  return (select jsonb_build_object('exported', exported, 'public_key', public_key) from private.push_keys where id = 1);
+end $$;
+create or replace function public.push_public_key() returns text language sql stable security definer set search_path = '' as $$
+  select public_key from private.push_keys where id = 1; $$;
+create or replace function public.void_alert_targets(p_sale uuid)
+returns table (endpoint text, p256dh text, auth text, shop_name text, staff text, amount numeric, items text, voided_at timestamptz)
+language plpgsql security definer set search_path = '' as $$
+#variable_conflict use_column
+declare v public.sales%rowtype;
+begin
+  update public.sales s set void_alerted = true
+   where s.id = p_sale and s.voided and not s.void_alerted and s.voided_at > now() - interval '10 minutes'
+     and not exists (select 1 from public.shop_members m where m.shop_id = s.shop_id and m.user_id = s.voided_by and m.role = 'owner')
+  returning s.* into v;
+  if v.id is null then return; end if;
+  return query
+  select ps.endpoint, ps.p256dh, ps.auth, sh.name,
+         coalesce((select u.email from auth.users u where u.id = v.voided_by), 'Staff')::text,
+         v.total,
+         (select string_agg(i.name || ' ×' || trim(to_char(i.qty, 'FM999990.##')), ', ') from public.sale_items i where i.sale_id = v.id and i.unit_price > 0),
+         v.voided_at
+  from public.shop_members m join public.push_subscriptions ps on ps.user_id = m.user_id join public.shops sh on sh.id = v.shop_id
+  where m.shop_id = v.shop_id and m.role = 'owner';
+end $$;
+create or replace function public.push_forget(p_endpoint text) returns void language sql security definer set search_path = '' as $$
+  delete from public.push_subscriptions where endpoint = p_endpoint; $$;
+revoke all on function public.push_keys_get() from public, anon, authenticated;
+revoke all on function public.push_keys_save(jsonb, text) from public, anon, authenticated;
+revoke all on function public.void_alert_targets(uuid) from public, anon, authenticated;
+revoke all on function public.push_forget(text) from public, anon, authenticated;
+grant execute on function public.push_keys_get(), public.push_keys_save(jsonb, text), public.void_alert_targets(uuid), public.push_forget(text) to service_role;
+revoke all on function public.push_public_key() from public;
+grant execute on function public.push_public_key() to anon, authenticated, service_role;
+create or replace function private.on_sale_voided() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.voided and not old.voided then
+    perform net.http_post(
+      url := 'https://jglyafgrpnfkqhqhrxnb.supabase.co/functions/v1/push-void',
+      body := jsonb_build_object('sale_id', new.id),
+      headers := jsonb_build_object('Content-Type', 'application/json'));
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_sale_voided_alert on public.sales;
+create trigger trg_sale_voided_alert after update of voided on public.sales for each row execute function private.on_sale_voided();
+revoke all on function private.on_sale_voided() from public, anon, authenticated;

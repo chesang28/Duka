@@ -70,6 +70,8 @@ let REF_FROM_LINK=null;
 try{const r=new URLSearchParams(location.search).get('ref');if(r&&/^[A-Za-z0-9]{3,12}$/.test(r)){REF_FROM_LINK=r.toUpperCase();lsSet('duka:ref',{code:REF_FROM_LINK,at:Date.now()})}}catch(e){}
 function savedRef(){const v=lsGet('duka:ref',true);if(!v||typeof v!='object'||!v.code||Date.now()-v.at>30*864e5){lsSet('duka:ref','');return''}return v.code}
 const S={tab:'sell',cart:{},method:'cash',cust:'',q:'',products:[],customers:[],days:[]};
+// A link or notification can open a given screen, e.g. ?tab=today from a cancel alert.
+try{const t=new URLSearchParams(location.search).get('tab');if(['sell','stock','debts','today','more'].includes(t))S.tab=t}catch(e){}
 // Simple mode (default): only the everyday screens. Full mode shows every tool. Chosen by the owner, per shop.
 const isSimple=()=>!S.shop||S.shop.ui_mode!=='full';
 // App shortcuts and links can open a tab directly, e.g. ./#debts
