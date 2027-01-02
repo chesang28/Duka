@@ -1984,3 +1984,34 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.shop_page(text) from public;
 grant execute on function public.shop_page(text) to anon, authenticated;
+
+-- ===== duka_30: admin activity counts the calendar week (Monday to today, Nairobi) and cancelled sales =====
+drop function if exists public.admin_shop_activity();
+create function public.admin_shop_activity()
+returns table (shop_id uuid, sales_7d bigint, amount_7d numeric, days_active_7d bigint, staff_sales_7d bigint, staff_last_sale timestamptz,
+               customers bigint, owed numeric, voided_week bigint, voided_week_amount numeric, week_days integer, week_start date)
+language plpgsql stable security definer set search_path = '' as $$
+declare ws timestamptz; wd date;
+begin
+  if not private.is_admin() then raise exception 'Not allowed'; end if;
+  wd := date_trunc('week', now() at time zone 'Africa/Nairobi')::date;
+  ws := wd::timestamp at time zone 'Africa/Nairobi';
+  return query
+  select s.id,
+    (select count(*) from public.sales x where x.shop_id = s.id and not x.voided and x.created_at >= ws),
+    coalesce((select sum(x.total) from public.sales x where x.shop_id = s.id and not x.voided and x.created_at >= ws), 0),
+    (select count(distinct (x.created_at at time zone 'Africa/Nairobi')::date) from public.sales x where x.shop_id = s.id and not x.voided and x.created_at >= ws),
+    (select count(*) from public.sales x join public.shop_members m on m.shop_id = s.id and m.user_id = x.created_by and m.role <> 'owner'
+       where x.shop_id = s.id and not x.voided and x.created_at >= ws),
+    (select max(x.created_at) from public.sales x join public.shop_members m on m.shop_id = s.id and m.user_id = x.created_by and m.role <> 'owner'
+       where x.shop_id = s.id and not x.voided),
+    (select count(*) from public.customers c where c.shop_id = s.id),
+    coalesce((select sum(greatest(b.balance, 0)) from public.customer_balances b where b.shop_id = s.id), 0),
+    (select count(*) from public.sales x where x.shop_id = s.id and x.voided and x.created_at >= ws),
+    coalesce((select sum(x.total) from public.sales x where x.shop_id = s.id and x.voided and x.created_at >= ws), 0),
+    extract(isodow from now() at time zone 'Africa/Nairobi')::integer,
+    wd
+  from public.shops s;
+end $$;
+revoke all on function public.admin_shop_activity() from public, anon;
+grant execute on function public.admin_shop_activity() to authenticated;

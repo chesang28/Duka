@@ -96,7 +96,7 @@ function demoData() {
   byName('Salt', 3).stock_qty = 4; byName('Toothpaste', 6).stock_qty = 3;
   expenses.push({ id: uid(), shop_id: sid, category: 'Electricity', label: 'Tokens', amount: 1000, paid_from: 'mpesa', spent_on: nbDate(ago(6)), created_at: ago(6) });
   // A stock-take last week found 3 kg of sugar and 2 bars of soap missing
-  [['Sugar', -3, 0], ['Bar soap', -2, 1]].forEach(([n, c, i]) => stock_movements.push({ id: uid(), shop_id: sid, product_id: byName(n, i).id, change: c, reason: 'stocktake', created_at: ago(4) }));
+  [['Sugar', -3, 0], ['Bar soap', -2, 1]].forEach(([n, c, i]) => stock_movements.push({ id: uid(), shop_id: sid, product_id: byName(n, i).id, change: c, reason: 'stocktake', created_at: ago(Math.min(4, Math.max(0, +nbDate(ago(0)).slice(8) - 1))) }));
   const jane = customers[0];
   debt_payments.push({ id: uid(), shop_id: sid, customer_id: jane.id, amount: 300, method: 'mpesa', mpesa_code: 'SKL2DEMO1', created_at: ago(2) });
   const supplier = { id: uid(), shop_id: sid, name: 'Kabarnet Wholesalers', phone: '0722000000', active: true, created_at: ago(15) };

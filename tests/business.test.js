@@ -38,9 +38,9 @@ const R = []; const check = (n, ok, x = '') => R.push(`${ok ? 'PASS' : 'FAIL'}  
   await page.evaluate(() => closeEdit());
 
   // Admin: weekly activity line and demo picker render
-  const adm = await page.evaluate(() => { S.act = { x1: { shop_id: 'x1', sales_7d: 13, amount_7d: 6680, days_active_7d: 4, staff_sales_7d: 13, staff_last_sale: new Date().toISOString(), customers: 2, owed: 500 } };
+  const adm = await page.evaluate(() => { S.act = { x1: { shop_id: 'x1', sales_7d: 13, amount_7d: 6680, days_active_7d: 4, staff_sales_7d: 13, staff_last_sale: new Date().toISOString(), customers: 2, owed: 500, voided_week: 4, voided_week_amount: 1300, week_days: 6, week_start: '2026-12-28' } };
     return { line: actLine({ id: 'x1' }), picker: demoPicker() }; });
-  check('admin card shows this week: sales, days, staff, owed', /13 sale\(s\)/.test(adm.line) && /4 of 7 days/.test(adm.line) && /13 by staff/.test(adm.line) && /class="aact7 good"/.test(adm.line));
+  check('admin card shows this week: sales, days, staff, owed', /13 sale\(s\)/.test(adm.line) && /4 of 6 day\(s\)/.test(adm.line) && /13 by staff/.test(adm.line) && /class="aact7 good"/.test(adm.line) && /4 cancelled sale\(s\) worth KES 1,300/.test(adm.line) && /from 28 Dec/.test(adm.line), adm.line.replace(/<[^>]+>/g, ''));
   check('admin demo picker links every type', ['general', 'boutique', 'pharmacy', 'agrovet', 'hardware', 'decor', 'cosmetics'].every((t) => adm.picker.includes('?demo=' + t)));
 
   // Loyalty points: turn on, sell to a customer, points earned, use them

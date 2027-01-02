@@ -50,10 +50,11 @@ function adminList(){const q=(S.aq||'').toLowerCase(),f=S.af||'all',typ=t=>(TYPE
 function demoPicker(){const ic={general:'🛒',boutique:'👗',pharmacy:'💊',agrovet:'🌱',hardware:'🔧',decor:'💐',cosmetics:'💄',carwash:'🚗'};
  return`<div class="card adem"><span class="pn">▶ Show a client the demo</span><small>Opens a ready shop with products, sales and debts. Nothing is saved; "Create my free shop" or reload to come back.</small>
  <div class="adbtn">${DEMO_TYPES.map(t=>`<a class="btn s" href="index.html?demo=${t}">${ic[t]||'🏷️'} ${esc(t=='general'?'General duka':(TYPES.find(x=>x[0]==t)||[0,t])[1])}</a>`).join('')}</div></div>`}
-// This week's use: sales, on how many days, how many by staff, and money owed to the shop.
+// This week (Monday to today, Nairobi): sales, on how many days, how many by staff, cancelled sales and money owed.
 function actLine(s){const a=(S.act||{})[s.id];if(!a)return'';const sl=a.staff_last_sale?dLabel(String(a.staff_last_sale).slice(0,10)):'';
- const lvl=+a.days_active_7d>=4?'good':+a.days_active_7d>=1?'some':'none';
- return`<div class="aact7 ${lvl}"><b>This week:</b> ${+a.sales_7d} sale(s) · ${kes(a.amount_7d)} · sold on ${+a.days_active_7d} of 7 days${+a.staff_sales_7d?` · ${+a.staff_sales_7d} by staff`:''}${sl?` · staff last sold ${esc(sl)}`:''}${+a.customers?` · ${+a.customers} customer(s), ${kes(a.owed)} owed`:''}</div>`}
+ const wd=+a.week_days||7,days=+a.days_active_7d,lvl=days>=Math.min(4,wd)?'good':days>=1?'some':'none';
+ const from=a.week_start?dLabel(String(a.week_start).slice(0,10)):'Monday',vn=+a.voided_week||0;
+ return`<div class="aact7 ${lvl}"><b>This week</b> <small>(from ${esc(from)})</small><b>:</b> ${+a.sales_7d} sale(s) · ${kes(a.amount_7d)} · sold on ${days} of ${wd} day(s)${+a.staff_sales_7d?` · ${+a.staff_sales_7d} by staff`:''}${sl?` · staff last sold ${esc(sl)}`:''}${+a.customers?` · ${+a.customers} customer(s), ${kes(a.owed)} owed`:''}${vn?`<br><span class="low">⚠ ${vn} cancelled sale(s) worth ${kes(a.voided_week_amount)}</span>`:''}</div>`}
 // WhatsApp the shop owner with a message that fits their situation
 function ownerWa(s){const st=shopStatus(s),price=kes(PLANS[PLANS[s.plan]?s.plan:'standard'].m),pay=`Pay ${price} by M-Pesa to ${PAY_TO} and send us the code. Asante!`;
  const m=st.expired?`Habari! Your Duka subscription for ${s.name} ended on ${s.paid_until}. Your records are safe. ${pay}`
